@@ -26,8 +26,8 @@ export type Onboarding = {
   completedAt: string;
 };
 
-export const WAIVER_VERSION = "2026.08-v1";
-export const HEALTH_CONSENT_VERSION = "2026.08-v1";
+export const WAIVER_VERSION = "2026.12-v2";
+export const HEALTH_CONSENT_VERSION = "2026.12-v2";
 
 export type Waiver = {
   agreed: boolean;

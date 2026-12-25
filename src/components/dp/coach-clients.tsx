@@ -1,15 +1,25 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Flame, MessageSquare, Trash2, UserPlus, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarCheck,
+  Flame,
+  MessageSquare,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChatPanel } from "@/components/dp/chat-panel";
+import { ClientCheckIns, ClientHealth } from "@/components/dp/coach-client-review";
 import { ClientProgressCharts } from "@/components/dp/client-progress-charts";
 import { CoachPlanEditor } from "@/components/dp/coach-plan-editor";
 import { apiClient } from "@/lib/api/client";
+import { PLAN_AMOUNTS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
 type ClientNote = {
@@ -42,6 +52,10 @@ export type CoachClient = {
   carbsG: number | null;
   fatG: number | null;
   conversationId: string | null;
+  monthlyAmount: number;
+  planSource: "stripe" | "coach" | "existing" | null;
+  planValidUntil: string | null;
+  checkInsToReview: number;
   pendingNoteCount: number;
   flaggedNoteCount: number;
   notes: ClientNote[];
@@ -117,6 +131,17 @@ export function CoachClients() {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const setPlan = useMutation({
+    mutationFn: async (input: { clientId: string; monthlyAmount: number }) =>
+      apiClient.patch("/v1/coach/clients", input),
+    onSuccess: (_data, input) => {
+      toast.success("Plan saved.");
+      void queryClient.invalidateQueries({ queryKey: ["coach", "clients"] });
+      void queryClient.invalidateQueries({ queryKey: ["coach", "health", input.clientId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   if (roster.isLoading) {
     return <p className="text-sm text-muted-foreground">Loading your clients…</p>;
   }
@@ -140,12 +165,14 @@ export function CoachClients() {
   }
 
   const totalPending = clients.reduce((a, c) => a + c.pendingNoteCount, 0);
+  const totalCheckIns = clients.reduce((a, c) => a + c.checkInsToReview, 0);
   const totalFlagged = clients.reduce((a, c) => a + c.flaggedNoteCount, 0);
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-px border border-border bg-border">
+      <div className="grid grid-cols-2 gap-px border border-border bg-border">
         <Stat icon={Users} label="Clients" value={String(clients.length)} />
+        <Stat icon={CalendarCheck} label="Check-ins to review" value={String(totalCheckIns)} />
         <Stat icon={MessageSquare} label="Notes waiting" value={String(totalPending)} />
         <Stat icon={AlertTriangle} label="Flagged" value={String(totalFlagged)} />
       </div>
@@ -209,8 +236,10 @@ export function CoachClients() {
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
-                      {c.pendingNoteCount > 0 && (
-                        <Badge variant="outline">{c.pendingNoteCount} new</Badge>
+                      {c.pendingNoteCount + c.checkInsToReview > 0 && (
+                        <Badge variant="outline">
+                          {c.pendingNoteCount + c.checkInsToReview} new
+                        </Badge>
                       )}
                       <Button
                         size="icon"
@@ -282,7 +311,49 @@ export function CoachClients() {
                   }
                 />
               </dl>
+              <div className="mt-4 border-t border-border pt-4">
+                <label htmlFor="client-plan" className="text-sm font-medium">
+                  Monthly plan
+                </label>
+                <select
+                  id="client-plan"
+                  className="mt-2 h-11 w-full border border-input bg-background px-3 text-sm sm:w-56"
+                  value={selected.monthlyAmount}
+                  disabled={setPlan.isPending}
+                  onChange={(e) =>
+                    setPlan.mutate({
+                      clientId: selected.id,
+                      monthlyAmount: Number(e.target.value),
+                    })
+                  }
+                >
+                  <option value={0}>No plan</option>
+                  {PLAN_AMOUNTS.map((amount) => (
+                    <option key={amount} value={amount}>
+                      ${amount} a month
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {selected.planSource === "stripe"
+                    ? "Paid through Stripe. Changing it here does not change what they are charged."
+                    : selected.planSource === "existing"
+                      ? "Was already a client before plans started, so coaching was kept on."
+                      : "Set by hand. Use this for clients who pay you another way."}
+                </p>
+              </div>
             </div>
+
+            <ClientHealth
+              key={`health-${selected.id}`}
+              clientId={selected.id}
+              clientName={selected.name}
+            />
+            <ClientCheckIns
+              key={`check-ins-${selected.id}`}
+              clientId={selected.id}
+              clientName={selected.name}
+            />
 
             <div className="border border-border bg-card p-5">
               <p className="dp-kicker">Log review · {selected.name}</p>

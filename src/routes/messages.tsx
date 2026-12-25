@@ -10,6 +10,8 @@ import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/
 import { ChatPanel } from "@/components/dp/chat-panel";
 import { DPMark } from "@/components/dp/motivation";
 import { useAuth } from "@/lib/auth-context";
+import { CoachingLocked, SampleRows } from "@/components/dp/coaching-locked";
+import { useCoachingAccess } from "@/lib/coaching";
 import { useDP, uid } from "@/lib/dp-store";
 import { useConversations, useEnsureConversation } from "@/lib/use-messaging";
 import { cn } from "@/lib/utils";
@@ -81,7 +83,8 @@ function MessagesPage() {
 function LiveThread({ dmEnabled, isCoach }: { dmEnabled: boolean; isCoach: boolean }) {
   // Clients open (or reuse) the thread with their assigned coach. Coaches have
   // many threads instead, so they pick from their existing conversations.
-  const ensured = useEnsureConversation({}, !isCoach);
+  const access = useCoachingAccess();
+  const ensured = useEnsureConversation({}, !isCoach && access.data === true);
   const list = useConversations(isCoach);
   const [picked, setPicked] = React.useState<string | null>(null);
 
@@ -105,10 +108,25 @@ function LiveThread({ dmEnabled, isCoach }: { dmEnabled: boolean; isCoach: boole
   const conversations = list.data ?? [];
   const activeId = isCoach ? (picked ?? conversations[0]?.id ?? null) : (ensured.data?.id ?? null);
   const activeClientId = conversations.find((c) => c.id === activeId)?.clientId;
-  const loading = isCoach ? list.isLoading : ensured.isLoading;
+  const loading = isCoach ? list.isLoading : access.isLoading || ensured.isLoading;
 
   if (loading) {
     return <p className="text-sm text-muted-foreground">Opening your thread…</p>;
+  }
+
+  if (!isCoach && access.data === false) {
+    return (
+      <CoachingLocked feature="Coach messages">
+        <SampleRows
+          rows={[
+            "You: My knee was sore after the lunges.",
+            "Coach: Swap them for step-ups this week and tell me how it feels.",
+            "You: Much better, thanks.",
+            "Coach: Good. Same weight on Friday.",
+          ]}
+        />
+      </CoachingLocked>
+    );
   }
 
   if (!activeId) {

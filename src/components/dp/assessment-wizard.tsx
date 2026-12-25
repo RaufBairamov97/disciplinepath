@@ -415,9 +415,10 @@ export function AssessmentWizard({
             />
             <span className="text-sm text-foreground">
               I explicitly consent to DP storing the health information above (
-              {HEALTH_CONSENT_VERSION}) so my training and nutrition can be tailored to me. Nothing
-              is stored until I tick this box, and I can export or permanently erase it from Privacy
-              &amp; data at any time.
+              {HEALTH_CONSENT_VERSION}) so my training and nutrition can be tailored to me, and to
+              my DP coach reading it if my plan includes coaching. Nothing is stored until I tick
+              this box, and I can export or permanently erase it from Privacy &amp; data at any
+              time.
             </span>
           </label>
         </div>

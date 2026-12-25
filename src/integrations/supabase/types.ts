@@ -77,6 +77,54 @@ export type Database = {
         }
         Relationships: []
       }
+      check_ins: {
+        Row: {
+          coach_reply: string
+          created_at: string
+          day: string
+          energy: number
+          hunger: number
+          id: string
+          notes: string
+          photo_paths: string[]
+          recovery: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          user_id: string
+          weight: number
+        }
+        Insert: {
+          coach_reply?: string
+          created_at?: string
+          day: string
+          energy: number
+          hunger: number
+          id?: string
+          notes?: string
+          photo_paths?: string[]
+          recovery: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          user_id: string
+          weight: number
+        }
+        Update: {
+          coach_reply?: string
+          created_at?: string
+          day?: string
+          energy?: number
+          hunger?: number
+          id?: string
+          notes?: string
+          photo_paths?: string[]
+          recovery?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          user_id?: string
+          weight?: number
+        }
+        Relationships: []
+      }
       client_daily_progress: {
         Row: {
           checkin_rating: number | null
@@ -274,6 +322,33 @@ export type Database = {
           created_at?: string
           id?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      member_plans: {
+        Row: {
+          created_at: string
+          monthly_amount: number
+          source: string
+          updated_at: string
+          user_id: string
+          valid_until: string | null
+        }
+        Insert: {
+          created_at?: string
+          monthly_amount: number
+          source: string
+          updated_at?: string
+          user_id: string
+          valid_until?: string | null
+        }
+        Update: {
+          created_at?: string
+          monthly_amount?: number
+          source?: string
+          updated_at?: string
+          user_id?: string
+          valid_until?: string | null
         }
         Relationships: []
       }
@@ -564,6 +639,7 @@ export type Database = {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
       }
+      has_coaching: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

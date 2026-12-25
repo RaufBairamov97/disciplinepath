@@ -1,10 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 
 import { AppError } from "@/lib/api/app-error";
 import { authenticateToken } from "@/lib/api/auth.server";
 import { withApi } from "@/lib/api/handler.server";
 import { requireCoach } from "@/lib/api/messaging.server";
 import { bearerToken, serviceClient, userScopedClient } from "@/lib/api/supabase.server";
+import { validateBody } from "@/lib/api/validate";
+import { PLAN_AMOUNTS } from "@/lib/plans";
+
+const planSchema = z.object({
+  clientId: z.string().uuid(),
+  monthlyAmount: z
+    .number()
+    .refine((amount) => amount === 0 || PLAN_AMOUNTS.some((plan) => plan === amount)),
+});
 
 /**
  * Coach roster: every client account with activity, streaks and pending
@@ -22,21 +32,29 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
 
         const admin = serviceClient();
 
-        const [rolesRes, profilesRes, fitnessRes, notesRes, coachNotesRes, convRes] =
-          await Promise.all([
-            admin.from("user_roles").select("user_id, role").eq("role", "client"),
-            admin.from("profiles").select("id, email, display_name, avatar_url, phone, created_at"),
-            admin
-              .from("user_profiles")
-              .select(
-                "user_id, goal, experience_level, age, height_cm, current_weight_kg, target_weight_kg, activity_level, target_kcal, protein_g, carbs_g, fat_g, current_streak, longest_streak, total_workouts, last_active_date, is_onboarded",
-              ),
-            admin
-              .from("client_log_notes")
-              .select("id, user_id, log_type, content, tags, created_at"),
-            admin.from("coach_notes").select("client_log_note_id"),
-            admin.from("conversations").select("id, client_id, coach_id").eq("coach_id", user.id),
-          ]);
+        const [
+          rolesRes,
+          profilesRes,
+          fitnessRes,
+          notesRes,
+          coachNotesRes,
+          convRes,
+          plansRes,
+          checkInsRes,
+        ] = await Promise.all([
+          admin.from("user_roles").select("user_id, role").eq("role", "client"),
+          admin.from("profiles").select("id, email, display_name, avatar_url, phone, created_at"),
+          admin
+            .from("user_profiles")
+            .select(
+              "user_id, goal, experience_level, age, height_cm, current_weight_kg, target_weight_kg, activity_level, target_kcal, protein_g, carbs_g, fat_g, current_streak, longest_streak, total_workouts, last_active_date, is_onboarded",
+            ),
+          admin.from("client_log_notes").select("id, user_id, log_type, content, tags, created_at"),
+          admin.from("coach_notes").select("client_log_note_id"),
+          admin.from("conversations").select("id, client_id, coach_id").eq("coach_id", user.id),
+          admin.from("member_plans").select("user_id, monthly_amount, source, valid_until"),
+          admin.from("check_ins").select("user_id").is("reviewed_at", null),
+        ]);
 
         const firstError =
           rolesRes.error ??
@@ -44,13 +62,21 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
           fitnessRes.error ??
           notesRes.error ??
           coachNotesRes.error ??
-          convRes.error;
+          convRes.error ??
+          plansRes.error ??
+          checkInsRes.error;
         if (firstError) throw AppError.internal("Could not load the roster", firstError);
 
         const clientIds = new Set((rolesRes.data ?? []).map((r) => r.user_id));
         const answered = new Set((coachNotesRes.data ?? []).map((n) => n.client_log_note_id));
         const fitnessByUser = new Map((fitnessRes.data ?? []).map((f) => [f.user_id, f]));
         const conversationByClient = new Map((convRes.data ?? []).map((c) => [c.client_id, c.id]));
+
+        const planByUser = new Map((plansRes.data ?? []).map((row) => [row.user_id, row]));
+        const checkInsToReview = new Map<string, number>();
+        for (const row of checkInsRes.data ?? []) {
+          checkInsToReview.set(row.user_id, (checkInsToReview.get(row.user_id) ?? 0) + 1);
+        }
 
         const notesByUser = new Map<string, typeof notesRes.data>();
         for (const note of notesRes.data ?? []) {
@@ -63,6 +89,7 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
           .filter((p) => clientIds.has(p.id) && p.id !== user.id)
           .map((p) => {
             const fitness = fitnessByUser.get(p.id);
+            const plan = planByUser.get(p.id);
             const notes = (notesByUser.get(p.id) ?? []).sort((a, b) =>
               b.created_at.localeCompare(a.created_at),
             );
@@ -95,6 +122,10 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
               carbsG: fitness?.carbs_g ?? null,
               fatG: fitness?.fat_g ?? null,
               conversationId: conversationByClient.get(p.id) ?? null,
+              monthlyAmount: plan?.monthly_amount ?? 0,
+              planSource: plan?.source ?? null,
+              planValidUntil: plan?.valid_until ?? null,
+              checkInsToReview: checkInsToReview.get(p.id) ?? 0,
               pendingNoteCount: pendingNotes.length,
               flaggedNoteCount: flagged.length,
               notes: notes.slice(0, 20).map((n) => ({
@@ -107,7 +138,11 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
               })),
             };
           })
-          .sort((a, b) => b.pendingNoteCount - a.pendingNoteCount || a.name.localeCompare(b.name));
+          .sort(
+            (a, b) =>
+              b.pendingNoteCount + b.checkInsToReview - (a.pendingNoteCount + a.checkInsToReview) ||
+              a.name.localeCompare(b.name),
+          );
 
         return { clients };
       }),
@@ -142,6 +177,27 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
         if (roleError) throw AppError.internal("Could not add the client", roleError);
 
         return { added: true, clientId: profile.id };
+      }),
+
+      // Set a client's plan by hand, for people who do not pay through Stripe.
+      // An amount of 0 clears it; an active Stripe plan then applies again.
+      PATCH: withApi(async ({ request }) => {
+        const user = await authenticateToken(request);
+        await requireCoach(userScopedClient(bearerToken(request)), user.id);
+        const { clientId, monthlyAmount } = await validateBody(request, planSchema);
+
+        const plans = serviceClient().from("member_plans");
+        const { error } =
+          monthlyAmount === 0
+            ? await plans.delete().eq("user_id", clientId)
+            : await plans.upsert({
+                user_id: clientId,
+                monthly_amount: monthlyAmount,
+                source: "coach",
+                valid_until: null,
+              });
+        if (error) throw AppError.internal("Could not save the plan", error);
+        return { clientId, monthlyAmount };
       }),
 
       // Remove a client from the roster — revokes the "client" role. The

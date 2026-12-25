@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
+import { useAuth } from "@/lib/auth-context";
+import { eraseSharedData, useHealthSharing } from "@/lib/coaching";
 import { useDP } from "@/lib/dp-store";
 import { HEALTH_CONSENT_VERSION, WAIVER_VERSION } from "@/lib/dp-types";
 
@@ -64,10 +66,19 @@ function PrivacyPage() {
     }
   };
 
-  const erase = () => {
+  const erase = async () => {
     if (confirm.trim().toUpperCase() !== "ERASE") return;
+    setBusy(true);
+    try {
+      await eraseSharedData();
+    } catch {
+      toast.error("Some of your data could not be erased. Please try again.");
+      return;
+    } finally {
+      setBusy(false);
+    }
     eraseAllData();
-    toast.success("All DP data erased from this device.");
+    toast.success("Your data was erased.");
     navigate({ to: "/" });
   };
 
@@ -85,10 +96,11 @@ function PrivacyPage() {
                 Where your data lives
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                This DP build stores everything — profile, health history, waiver, check-ins and
-                photos — only in this browser on this device. There is no server, no shared database
-                and no third party receiving it, which also means no server-side access control
-                exists yet. Clearing site data or using another device gives you an empty DP.
+                Your account, health answers, progress, check-ins, check-in photos, notes and
+                messages are stored in DP's database. If your plan includes coaching, your DP coach
+                can read them, and your health answers once you have agreed to share them. Your
+                waiver, food log and supplement ticks stay in this browser, so clearing site data
+                removes those.
               </p>
             </div>
           </div>
@@ -114,8 +126,9 @@ function PrivacyPage() {
               Erase everything
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Permanently deletes your DP record from this device, including health history, waiver
-              signature and progress photos. This cannot be undone.
+              Permanently deletes your health answers, check-ins, progress photos and notes, and
+              clears DP from this device. Your account, messages and progress summary are kept: ask
+              your coach to remove those. This cannot be undone.
             </p>
             <div className="mt-4 space-y-2">
               <Label htmlFor="erase-confirm">Type ERASE to confirm</Label>
@@ -131,8 +144,8 @@ function PrivacyPage() {
             <Button
               variant="destructive"
               className="mt-3 min-h-11 w-full font-bold"
-              disabled={confirm.trim().toUpperCase() !== "ERASE"}
-              onClick={erase}
+              disabled={busy || confirm.trim().toUpperCase() !== "ERASE"}
+              onClick={() => void erase()}
             >
               <Trash2 className="mr-2 h-4 w-4" aria-hidden />
               Erase my DP data
@@ -152,6 +165,7 @@ function PrivacyPage() {
                   ? `Version ${client.healthConsent.version} · ${new Date(client.healthConsent.grantedAt).toLocaleString()}`
                   : `Not granted (current version ${HEALTH_CONSENT_VERSION})`}
               </dd>
+              <ShareHealthAnswers />
             </div>
             <div className="border border-border p-3">
               <dt className="dp-kicker">Waiver</dt>
@@ -195,5 +209,33 @@ function PrivacyPage() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+/** For answers given before the consent wording mentioned the coach. */
+function ShareHealthAnswers() {
+  const { user } = useAuth();
+  const { status, share } = useHealthSharing(user?.id);
+  if (status.data !== "not-shared") return null;
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <p className="text-sm">
+        Your coach cannot see your health answers yet. Share them so training can work around
+        injuries, conditions and medication.
+      </p>
+      <Button
+        variant="outline"
+        className="mt-3 min-h-11"
+        disabled={share.isPending}
+        onClick={() =>
+          share.mutate(undefined, {
+            onSuccess: () => toast.success("Shared with your DP coach."),
+            onError: () => toast.error("That did not save. Please try again."),
+          })
+        }
+      >
+        {share.isPending ? "Saving…" : "I agree, share them with my coach"}
+      </Button>
+    </div>
   );
 }

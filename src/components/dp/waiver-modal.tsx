@@ -149,9 +149,9 @@ export function WaiverModal({ onAccept }: { onAccept: (w: WaiverDraft) => void }
             </Section>
             <Section title="6. Data, health information and photos">
               Your health history, check-in weights, ratings and progress photos are used solely to
-              coach you. In this demo build they are stored only in your own browser on this device.
-              You can export or permanently erase everything at any time from the Privacy &amp; data
-              screen.
+              coach you. If your plan includes coaching, your DP coach can read them once you have
+              agreed to share them. You can export or erase them at any time from the Privacy &amp;
+              data screen.
             </Section>
             <Section title="7. Discipline clause">
               DP works only if you work. You accept that results depend on adherence to training,
