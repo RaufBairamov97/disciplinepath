@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   emptyClientState,
   HEALTH_CONSENT_VERSION,
@@ -19,6 +20,19 @@ import {
   type Waiver,
 } from "./dp-types";
 import { demoClientState } from "./dp-demo";
+import {
+  accountIdOf,
+  accountKey,
+  claimLegacyState,
+  eraseAccount,
+  hasLegacyState,
+  loadActiveState,
+  loadClient,
+  ownsLegacyState,
+  saveState,
+  STATE_KEY,
+} from "./account-storage";
+import { workoutCache } from "./workout-session-cache";
 import { supabase } from "@/integrations/supabase/client";
 import {
   deleteAssessment,
@@ -34,8 +48,6 @@ import {
   sanitizeLine,
   sanitizeText,
 } from "./dp-validation";
-
-const KEY = "dp_state_v1";
 
 const initialState: DPState = { user: null, client: emptyClientState };
 
@@ -119,31 +131,18 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
   // hydration have resolved — route gates must wait for this or returning
   // users on a fresh device get bounced to /auth before their data arrives.
   const [authReady, setAuthReady] = React.useState(false);
-  const [remoteUserId, setRemoteUserId] = React.useState<string | null>(null);
+  const queryClient = useQueryClient();
+  // Taken from the same state as the data, so the two can never disagree.
+  const remoteUserId = state.user && state.user.provider !== "demo" ? state.user.id : null;
 
   React.useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<DPState>;
-        setState({
-          user: parsed.user ?? null,
-          client: { ...emptyClientState, ...(parsed.client ?? {}) },
-        });
-      }
-    } catch {
-      /* corrupted or unavailable storage — start clean */
-    }
+    const saved = loadActiveState();
+    if (saved) setState(saved);
     setReady(true);
   }, []);
 
   React.useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      /* quota or private mode — session continues in memory */
-    }
+    if (ready) saveState(state);
   }, [state, ready]);
 
   // Coach visibility: mirror a per-day progress summary (weight, check-in
@@ -153,7 +152,8 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       return;
     const t = window.setTimeout(async () => {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return;
+      // Another account may have logged in while this was waiting.
+      if (!u.user || u.user.id !== state.user?.id) return;
       const c = state.client;
       const days = new Map<string, Record<string, unknown>>();
       for (const ci of c.checkins) {
@@ -188,14 +188,20 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!ready) return;
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== KEY || !event.newValue) return;
+      if (!event.key || !event.newValue) return;
       try {
         const parsed = JSON.parse(event.newValue) as Partial<DPState>;
         const next: DPState = {
           user: parsed.user ?? null,
           client: { ...emptyClientState, ...(parsed.client ?? {}) },
         };
-        setState((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+        setState((current) => {
+          // Only follow changes to the account that is open in this tab.
+          const id = accountIdOf(current.user);
+          if (!id || event.key !== accountKey(STATE_KEY, id) || accountIdOf(next.user) !== id)
+            return current;
+          return JSON.stringify(current) === JSON.stringify(next) ? current : next;
+        });
       } catch {
         /* malformed payload from another tab — ignore */
       }
@@ -212,6 +218,8 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
   // from the backend, so answers survive across sessions and devices.
   React.useEffect(() => {
     let active = true;
+    // The account of the latest session event: undefined until the first one.
+    let latestId: string | null | undefined;
 
     const applySession = async (
       session: {
@@ -219,11 +227,18 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       } | null,
     ) => {
       if (!active) return;
+      const sessionId = session?.user.id ?? null;
+      // Coach plans, messages and other fetched data belong to one account.
+      if (latestId !== undefined && latestId !== sessionId) queryClient.clear();
+      latestId = sessionId;
       if (!session?.user) {
-        setState((s) => (s.user?.provider === "demo" ? s : { ...s, user: null }));
+        setState((s) => (s.user?.provider === "demo" ? s : initialState));
         return;
       }
       const u = session.user;
+      const stale = () => !active || latestId !== u.id;
+      // A different account: hide the previous one before anything loads.
+      setState((s) => (s.user && s.user.id !== u.id ? initialState : s));
       const meta = u.user_metadata ?? {};
       const email = sanitizeLine(u.email ?? "", 254).toLowerCase();
       // Role comes from the account's role records, never from client storage.
@@ -234,9 +249,20 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       const roleNames = ((roleRows ?? []) as { role: string }[]).map((r) => r.role);
       const accountRole: Role =
         roleNames.includes("coach") || roleNames.includes("admin") ? "coach" : "client";
-      if (!active) return;
+      if (stale()) return;
+      let stored: Onboarding | null | undefined;
+      if (hasLegacyState()) {
+        stored = await fetchAssessment(u.id);
+        if (stale()) return;
+        if (ownsLegacyState(u.id, stored)) {
+          claimLegacyState(u.id);
+          // A broken workout cache must never stop someone from logging in.
+          await workoutCache.claimLegacy(u.id).catch(() => undefined);
+          if (stale()) return;
+        }
+      }
       setState((s) => ({
-        ...s,
+        client: s.user?.id === u.id ? s.client : loadClient(u.id),
         user: {
           id: u.id,
           email,
@@ -248,8 +274,8 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
           provider: (meta["provider"] as DPUser["provider"]) ?? "password",
         },
       }));
-      setRemoteUserId(u.id);
-      let stored = await fetchAssessment(u.id);
+      stored ??= await fetchAssessment(u.id);
+      if (stale()) return;
       if (!stored) {
         // Answers given as a guest are carried into the new account, then cleared.
         const guest = readGuestAssessment();
@@ -259,21 +285,28 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
           stored = guest;
         }
       }
-      if (!active || !stored) return;
+      if (stale() || !stored) return;
 
-      setState((s) => ({
-        ...s,
-        client: {
-          ...s.client,
-          onboarding: stored,
-          healthConsent: s.client.healthConsent ?? {
-            version: HEALTH_CONSENT_VERSION,
-            grantedAt: stored.completedAt,
-            scope: "health-data",
-          },
-          macros: s.client.macros?.overriddenByCoach ? s.client.macros : computeMacros(stored),
-        },
-      }));
+      const answers = stored;
+      setState((s) =>
+        s.user?.id !== u.id
+          ? s
+          : {
+              ...s,
+              client: {
+                ...s.client,
+                onboarding: answers,
+                healthConsent: s.client.healthConsent ?? {
+                  version: HEALTH_CONSENT_VERSION,
+                  grantedAt: answers.completedAt,
+                  scope: "health-data",
+                },
+                macros: s.client.macros?.overriddenByCoach
+                  ? s.client.macros
+                  : computeMacros(answers),
+              },
+            },
+      );
     };
 
     // Safety net: never let a slow or failed backend call strand the UI on a
@@ -296,7 +329,6 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
-        setRemoteUserId(session?.user?.id ?? null);
         void applySession(session);
       }
     });
@@ -304,7 +336,7 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [queryClient]);
 
   const value = React.useMemo<Ctx>(
     () => ({
@@ -315,7 +347,7 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
         setState((s) => {
           const safeEmail = sanitizeLine(email, 254).toLowerCase();
           return {
-            ...s,
+            client: s.user ? emptyClientState : s.client,
             user: {
               id: uid(),
               email: safeEmail,
@@ -327,7 +359,8 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
         }),
       signOut: () => {
         void supabase.auth.signOut();
-        setState((s) => ({ ...s, user: null }));
+        // Hidden, not deleted: it comes back when this account logs in again.
+        setState(initialState);
       },
       loadDemo: (role) =>
         setState({
@@ -537,12 +570,12 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       eraseAllData: () => {
         if (remoteUserId) void deleteAssessment(remoteUserId);
         void supabase.auth.signOut();
-        try {
-          window.localStorage.removeItem(KEY);
-        } catch {
-          /* storage unavailable */
+        const accountId = accountIdOf(state.user);
+        if (accountId) {
+          eraseAccount(accountId);
+          void workoutCache.erase(accountId);
         }
-        setState({ user: null, client: emptyClientState });
+        setState(initialState);
       },
     }),
     [ready, authReady, state, update, remoteUserId],
