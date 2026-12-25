@@ -312,7 +312,7 @@ export function CoachClients() {
                 />
               </dl>
               <div className="mt-4 border-t border-border pt-4">
-                <label htmlFor="client-plan" className="text-sm font-medium">
+                <label htmlFor="client-plan" className="block text-sm font-medium">
                   Monthly plan
                 </label>
                 <select

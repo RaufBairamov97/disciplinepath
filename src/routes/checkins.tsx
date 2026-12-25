@@ -116,16 +116,16 @@ function CheckInsPage() {
       hunger: hunger[0] as number,
       recovery: recovery[0] as number,
       notes,
+      photos,
     });
     if (!parsed.success) {
       toast.error(firstIssue(parsed.error, "Check your check-in values."));
       return;
     }
     const id = userId ? crypto.randomUUID() : uid();
-    const safePhotos = photos.filter(isSafeImageDataUrl);
     if (userId) {
       try {
-        await sendCheckIn.mutateAsync({ id, day: todayKey(), ...parsed.data, photos: safePhotos });
+        await sendCheckIn.mutateAsync({ id, day: todayKey(), ...parsed.data });
       } catch {
         toast.error("Your check-in was not sent.", {
           description: "Nothing was lost. Check your connection and try again.",
@@ -139,7 +139,7 @@ function CheckInsPage() {
       id,
       date: todayKey(),
       ...parsed.data,
-      photos: userId ? [] : safePhotos,
+      photos: userId ? [] : parsed.data.photos,
       reviewed: false,
     });
     setWeight("");
