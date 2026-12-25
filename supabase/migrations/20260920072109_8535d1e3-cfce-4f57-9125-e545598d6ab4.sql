@@ -1,5 +1,7 @@
 INSERT INTO public.user_roles (user_id, role)
-VALUES ('de081d72-75f7-4dd2-baae-90ddde99f54c', 'coach')
+SELECT u.id, 'coach'::public.app_role
+FROM auth.users u
+WHERE u.id = 'de081d72-75f7-4dd2-baae-90ddde99f54c'
 ON CONFLICT (user_id, role) DO NOTHING;
 
 INSERT INTO public.user_roles (user_id, role)
