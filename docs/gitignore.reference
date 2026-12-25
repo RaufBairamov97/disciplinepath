@@ -1,0 +1,28 @@
+# Reference .gitignore additions for DP Fitness
+# The project .gitignore is platform-managed (read-only) and already covers
+# node_modules, dist, .output, .vinxi, logs, and editor files.
+# If you maintain your own repo copy, add the following:
+
+# Env / secrets (keep .env.example committed)
+.env
+.env.local
+.env.development.local
+.env.staging.local
+.env.production.local
+!.env.example
+
+# Generated
+src/routeTree.gen.ts
+
+# Caches
+.cache/
+.eslintcache
+.turbo/
+.vite/
+
+# Test coverage
+coverage/
+*.lcov
+
+# Secrets / keys
+*.pem
