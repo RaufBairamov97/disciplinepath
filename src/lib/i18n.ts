@@ -13,6 +13,8 @@ const DICT: Record<string, { FR: string; ES: string }> = {
   Coach: { FR: "Coach", ES: "Entrenador" },
   Clients: { FR: "Clients", ES: "Clientes" },
   "Check-ins": { FR: "Bilans", ES: "Revisiones" },
+  Bookings: { FR: "Réservations", ES: "Reservas" },
+  "Book a session": { FR: "Réserver une séance", ES: "Reservar una sesión" },
   Messages: { FR: "Messages", ES: "Mensajes" },
   Privacy: { FR: "Confidentialité", ES: "Privacidad" },
   "Privacy & data": { FR: "Confidentialité et données", ES: "Privacidad y datos" },

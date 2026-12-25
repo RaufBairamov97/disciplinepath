@@ -7,9 +7,16 @@ export const PLAN_AMOUNTS = [15, 30, 45, 75] as const;
  */
 export const COACHING_MIN = 45;
 
+/** In-person sessions. The database enforces it too (has_booking). */
+export const BOOKING_MIN = 75;
+
 export type MemberPlan = { monthlyAmount: number; validUntil: string | null };
 
-export function includesCoaching(plan: MemberPlan | null | undefined, now = Date.now()): boolean {
-  if (!plan || plan.monthlyAmount < COACHING_MIN) return false;
+export function planCovers(
+  plan: MemberPlan | null | undefined,
+  minimum: number,
+  now = Date.now(),
+): boolean {
+  if (!plan || plan.monthlyAmount < minimum) return false;
   return !plan.validUntil || new Date(plan.validUntil).getTime() > now;
 }

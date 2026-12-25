@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth-context";
 import { HEALTH_CONSENT_VERSION } from "@/lib/dp-types";
-import { includesCoaching } from "@/lib/plans";
+import { COACHING_MIN, planCovers } from "@/lib/plans";
 import { checkStripeSubscription } from "@/lib/stripe.functions";
 
 const PHOTO_BUCKET = "checkin-photos";
@@ -16,12 +16,12 @@ export type SharedCheckIn = CheckInRow & { photoUrls: string[] };
 export type NoteTag = Database["public"]["Enums"]["log_note_tag"];
 export type NoteType = Database["public"]["Enums"]["log_note_type"];
 
-/** Whether the signed-in client's plan includes coaching. */
-export function useCoachingAccess() {
+/** Whether the signed-in client's plan reaches `minimum` dollars a month. */
+export function usePlanAccess(minimum: number) {
   const { user } = useAuth();
   const syncWithStripe = useServerFn(checkStripeSubscription);
   return useQuery({
-    queryKey: ["my", "coaching-access", user?.id],
+    queryKey: ["my", "plan", user?.id],
     enabled: Boolean(user),
     staleTime: 5 * 60_000,
     queryFn: async () => {
@@ -33,12 +33,13 @@ export function useCoachingAccess() {
         .eq("user_id", user!.id)
         .maybeSingle();
       if (error) throw error;
-      return includesCoaching(
-        data && { monthlyAmount: data.monthly_amount, validUntil: data.valid_until },
-      );
+      return data && { monthlyAmount: data.monthly_amount, validUntil: data.valid_until };
     },
+    select: (plan) => planCovers(plan, minimum),
   });
 }
+
+export const useCoachingAccess = () => usePlanAccess(COACHING_MIN);
 
 export function useCheckIns(userId: string | null | undefined) {
   return useQuery({
@@ -220,6 +221,7 @@ export async function eraseSharedData(): Promise<void> {
   const results = await Promise.all([
     supabase.from("check_ins").delete().eq("user_id", userId),
     supabase.from("client_log_notes").delete().eq("user_id", userId),
+    supabase.from("session_bookings").delete().eq("client_id", userId),
   ]);
   for (const { error } of results) if (error) throw error;
 }

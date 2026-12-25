@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Apple,
   CalendarCheck,
+  CalendarPlus,
   Dumbbell,
   Home,
   LogOut,
@@ -32,8 +33,8 @@ const CLIENT_TABS = [
 const COACH_TABS = [
   { to: "/coach", label: "Clients", icon: Users },
   { to: "/coach", hash: "check-ins", label: "Check-ins", icon: CalendarCheck },
+  { to: "/bookings", label: "Bookings", icon: CalendarPlus },
   { to: "/messages", label: "Messages", icon: MessageSquare },
-  { to: "/privacy", label: "Privacy", icon: ShieldCheck },
 ] as const;
 
 const CLIENT_NAV = [
@@ -42,12 +43,14 @@ const CLIENT_NAV = [
   { to: "/nutrition", label: "Eat", icon: Apple },
   { to: "/messages", label: "Coach", icon: MessageSquare },
   { to: "/checkins", label: "Check-ins", icon: CalendarCheck },
+  { to: "/bookings", label: "Book a session", icon: CalendarPlus },
   { to: "/privacy", label: "Privacy & data", icon: ShieldCheck },
 ] as const;
 
 const COACH_NAV = [
   { to: "/coach", label: "Clients", icon: Users },
   { to: "/coach", hash: "check-ins", label: "Check-ins", icon: CalendarCheck },
+  { to: "/bookings", label: "Bookings", icon: CalendarPlus },
   { to: "/messages", label: "Client messages", icon: MessageSquare },
   { to: "/privacy", label: "Privacy & data", icon: ShieldCheck },
 ] as const;
@@ -205,7 +208,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     active ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  <Icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_rgba(255,255,255,0.25)]")} />
+                  <Icon
+                    className={cn(
+                      "h-5 w-5",
+                      active && "drop-shadow-[0_0_6px_rgba(255,255,255,0.25)]",
+                    )}
+                  />
                   {t(tab.label)}
                 </Link>
               );

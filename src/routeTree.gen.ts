@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BookingsRouteImport } from './routes/bookings'
 import { Route as CheckinsRouteImport } from './routes/checkins'
 import { Route as CoachRouteImport } from './routes/coach'
 import { Route as CoachLoginRouteImport } from './routes/coach-login'
@@ -57,6 +58,11 @@ const IndexRoute = IndexRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookingsRoute = BookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckinsRoute = CheckinsRouteImport.update({
@@ -253,6 +259,7 @@ const ApiV1WorkoutsRecommendedRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/bookings': typeof BookingsRoute
   '/checkins': typeof CheckinsRoute
   '/coach': typeof CoachRoute
   '/coach-login': typeof CoachLoginRoute
@@ -294,6 +301,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/bookings': typeof BookingsRoute
   '/checkins': typeof CheckinsRoute
   '/coach': typeof CoachRoute
   '/coach-login': typeof CoachLoginRoute
@@ -336,6 +344,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/bookings': typeof BookingsRoute
   '/checkins': typeof CheckinsRoute
   '/coach': typeof CoachRoute
   '/coach-login': typeof CoachLoginRoute
@@ -379,6 +388,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/bookings'
     | '/checkins'
     | '/coach'
     | '/coach-login'
@@ -420,6 +430,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/bookings'
     | '/checkins'
     | '/coach'
     | '/coach-login'
@@ -461,6 +472,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/auth'
+    | '/bookings'
     | '/checkins'
     | '/coach'
     | '/coach-login'
@@ -503,6 +515,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  BookingsRoute: typeof BookingsRoute
   CheckinsRoute: typeof CheckinsRoute
   CoachRoute: typeof CoachRoute
   CoachLoginRoute: typeof CoachLoginRoute
@@ -556,6 +569,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bookings': {
+      id: '/bookings'
+      path: '/bookings'
+      fullPath: '/bookings'
+      preLoaderRoute: typeof BookingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkins': {
@@ -823,6 +843,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  BookingsRoute: BookingsRoute,
   CheckinsRoute: CheckinsRoute,
   CoachRoute: CoachRoute,
   CoachLoginRoute: CoachLoginRoute,

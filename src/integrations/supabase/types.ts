@@ -483,6 +483,48 @@ export type Database = {
         }
         Relationships: []
       }
+      session_bookings: {
+        Row: {
+          client_id: string
+          coach_id: string | null
+          coach_reply: string
+          created_at: string
+          ends_at: string
+          id: string
+          location: string
+          notes: string
+          starts_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          coach_id?: string | null
+          coach_reply?: string
+          created_at?: string
+          ends_at: string
+          id?: string
+          location: string
+          notes?: string
+          starts_at: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          coach_id?: string | null
+          coach_reply?: string
+          created_at?: string
+          ends_at?: string
+          id?: string
+          location?: string
+          notes?: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean | null
@@ -639,6 +681,7 @@ export type Database = {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
       }
+      has_booking: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_coaching: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
