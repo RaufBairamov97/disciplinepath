@@ -249,7 +249,10 @@
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.02em;
-  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
   background: var(--color-primary);
   color: var(--color-primary-foreground);
   &:hover {

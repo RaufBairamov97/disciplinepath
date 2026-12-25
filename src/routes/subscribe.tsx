@@ -45,7 +45,8 @@ function SubscribePage() {
   const [awaiting, setAwaiting] = React.useState(false);
 
   React.useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("checkout") === "success") setAwaiting(true);
+    if (new URLSearchParams(window.location.search).get("checkout") === "success")
+      setAwaiting(true);
   }, []);
 
   // A real, confirmed Stripe subscription unlocks the dashboard.
@@ -196,7 +197,11 @@ function SubscribePage() {
                     Manage billing
                   </Button>
                 ) : (
-                  <Button className="h-11 px-6 font-bold" disabled={busy || awaiting} onClick={() => void pay()}>
+                  <Button
+                    className="h-11 px-6 font-bold"
+                    disabled={busy || awaiting}
+                    onClick={() => void pay()}
+                  >
                     <CreditCard className="mr-2 h-4 w-4" />
                     {busy ? "Opening checkout…" : "Subscribe securely"}
                   </Button>
@@ -216,37 +221,37 @@ function SubscribePage() {
               </Alert>
             )}
             {!trialUsed && (
-            <div className="border border-border bg-card p-5">
-              <p className="dp-kicker">Try it first</p>
-              <p className="dp-display mt-2 text-lg font-black uppercase tracking-tight">
-                7 days free trial
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Full programme, full check-ins, no card. Decide what it's worth after the first
-                week.
-              </p>
-              <Button
-                variant="outline"
-                className="mt-4 h-11 w-full font-bold"
-                onClick={() => {
-                  // A started trial counts as an active (paid-status) subscription,
-                  // so the funnel completes and the dashboard unlocks immediately.
-                  setPayment({
-                    status: "paid",
-                    amount: 0,
-                    promo: TRIAL_PROMO,
-                    method: "7-day free trial",
-                    at: new Date().toISOString(),
-                  });
-                  toast.success("7-day free trial started. Dashboard unlocked.", {
-                    description: `Trial ends ${new Date(Date.now() + TRIAL_DAYS * 86_400_000).toLocaleDateString()}.`,
-                  });
-                  navigate({ to: "/dashboard" });
-                }}
-              >
-                Start 7 days free
-              </Button>
-            </div>
+              <div className="border border-border bg-card p-5">
+                <p className="dp-kicker">Try it first</p>
+                <p className="dp-display mt-2 text-lg font-black uppercase tracking-tight">
+                  7 days free trial
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Full programme, full check-ins, no card. Decide what it's worth after the first
+                  week.
+                </p>
+                <Button
+                  variant="outline"
+                  className="mt-4 h-11 w-full font-bold"
+                  onClick={() => {
+                    // A started trial counts as an active (paid-status) subscription,
+                    // so the funnel completes and the dashboard unlocks immediately.
+                    setPayment({
+                      status: "paid",
+                      amount: 0,
+                      promo: TRIAL_PROMO,
+                      method: "7-day free trial",
+                      at: new Date().toISOString(),
+                    });
+                    toast.success("7-day free trial started. Dashboard unlocked.", {
+                      description: `Trial ends ${new Date(Date.now() + TRIAL_DAYS * 86_400_000).toLocaleDateString()}.`,
+                    });
+                    navigate({ to: "/dashboard" });
+                  }}
+                >
+                  Start 7 days free
+                </Button>
+              </div>
             )}
 
             <div className="border border-border bg-card p-5 text-sm text-muted-foreground">

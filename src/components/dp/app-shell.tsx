@@ -205,7 +205,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     active ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  <Icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_rgba(255,255,255,0.25)]")} />
+                  <Icon
+                    className={cn(
+                      "h-5 w-5",
+                      active && "drop-shadow-[0_0_6px_rgba(255,255,255,0.25)]",
+                    )}
+                  />
                   {t(tab.label)}
                 </Link>
               );

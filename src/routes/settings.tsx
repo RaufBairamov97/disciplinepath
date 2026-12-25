@@ -44,7 +44,10 @@ export const Route = createFileRoute("/settings")({
           "Manage your profile, reminders, appearance, security, privacy and subscription for your DP coaching account.",
       },
       { property: "og:title", content: "Settings — DP" },
-      { property: "og:description", content: "Profile, reminders, security, privacy and billing for DP." },
+      {
+        property: "og:description",
+        content: "Profile, reminders, security, privacy and billing for DP.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -361,9 +364,7 @@ function SettingsPage() {
                     <CardTitle className="flex items-center gap-2 text-base">
                       <Bell className="h-4 w-4" /> {t("Fitness reminders")}
                     </CardTitle>
-                    <CardDescription>
-                      Daily nudges for training and meals.
-                    </CardDescription>
+                    <CardDescription>Daily nudges for training and meals.</CardDescription>
                   </CardHeader>
                   <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="rounded-md border border-border p-5">
@@ -479,7 +480,10 @@ function SettingsPage() {
                         id="username"
                         value={prefs.username}
                         onChange={(e) =>
-                          setPref("username", e.target.value.replace(/[^a-z0-9_.]/gi, "").slice(0, 30))
+                          setPref(
+                            "username",
+                            e.target.value.replace(/[^a-z0-9_.]/gi, "").slice(0, 30),
+                          )
                         }
                         placeholder="e.g. alexmorgan"
                         className="mt-1"
@@ -511,7 +515,11 @@ function SettingsPage() {
                     </div>
                   </div>
 
-                  <Button onClick={() => void saveName()} disabled={savingName} className="min-h-11">
+                  <Button
+                    onClick={() => void saveName()}
+                    disabled={savingName}
+                    className="min-h-11"
+                  >
                     {savingName ? "Saving…" : "Save profile"}
                   </Button>
                 </CardContent>
@@ -580,7 +588,11 @@ function SettingsPage() {
                   <CardContent>
                     <div className="flex items-center justify-between">
                       <p className="text-sm text-muted-foreground">Not available yet</p>
-                      <Toggle on={false} onChange={() => toast.info("2FA is coming soon.")} label="Two-factor authentication" />
+                      <Toggle
+                        on={false}
+                        onChange={() => toast.info("2FA is coming soon.")}
+                        label="Two-factor authentication"
+                      />
                     </div>
                   </CardContent>
                 </Card>

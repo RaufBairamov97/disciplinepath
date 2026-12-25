@@ -7,6 +7,8 @@ import { z } from "zod";
  * so stored strings cannot be used for spoofing or storage abuse.
  */
 const CONTROL_AND_INVISIBLE =
+  // Matching control characters is the point here.
+  // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 
 export function sanitizeText(value: unknown, maxLength = 500): string {

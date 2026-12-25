@@ -266,7 +266,11 @@ function CredForm({
           {error}
         </p>
       )}
-      <Button type="submit" className="dp-btn-pulse h-11 w-full font-bold" disabled={!valid || busy}>
+      <Button
+        type="submit"
+        className="dp-btn-pulse h-11 w-full font-bold"
+        disabled={!valid || busy}
+      >
         {busy ? "Working…" : cta}
       </Button>
     </form>

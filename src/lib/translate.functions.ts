@@ -28,7 +28,12 @@ Return ONLY a JSON array of strings, same length and order as the input. Keep nu
         prompt: JSON.stringify(data.texts),
         maxRetries: 0,
         providerOptions: {
-          openai: { forceReasoning: true, reasoningEffort: "low", store: false, include: ["reasoning.encrypted_content"] },
+          openai: {
+            forceReasoning: true,
+            reasoningEffort: "low",
+            store: false,
+            include: ["reasoning.encrypted_content"],
+          },
         },
       });
       const text = await result.text;

@@ -10,16 +10,16 @@ resolution). The backend layers below provide the same architecture — entry
 point, DB layer, error handling, logging, validation — in the form this stack
 actually executes.
 
-| Requested piece            | Implementation here                                              |
-| -------------------------- | ---------------------------------------------------------------- |
-| `server.ts` + Express app  | `src/start.ts` (global request/function middleware, CSRF)          |
-| Helmet / CORS / body parse | `src/lib/api/handler.server.ts` (`withApi`)                        |
-| Graceful shutdown          | Handled by the platform; each request is isolated                  |
-| Prisma / TypeORM           | Postgres via Lovable Cloud; schema changes through SQL migrations  |
-| `AppError`                 | `src/lib/api/app-error.ts`                                         |
-| Global error middleware    | `withApi` + `errorMiddleware` in `src/start.ts`                    |
-| Winston / Morgan           | `src/lib/api/logger.server.ts` (`logger`, `logRequest`)            |
-| Zod validation middleware  | `src/lib/api/validate.ts`                                          |
+| Requested piece            | Implementation here                                               |
+| -------------------------- | ----------------------------------------------------------------- |
+| `server.ts` + Express app  | `src/start.ts` (global request/function middleware, CSRF)         |
+| Helmet / CORS / body parse | `src/lib/api/handler.server.ts` (`withApi`)                       |
+| Graceful shutdown          | Handled by the platform; each request is isolated                 |
+| Prisma / TypeORM           | Postgres via Lovable Cloud; schema changes through SQL migrations |
+| `AppError`                 | `src/lib/api/app-error.ts`                                        |
+| Global error middleware    | `withApi` + `errorMiddleware` in `src/start.ts`                   |
+| Winston / Morgan           | `src/lib/api/logger.server.ts` (`logger`, `logRequest`)           |
+| Zod validation middleware  | `src/lib/api/validate.ts`                                         |
 
 ## Layers
 

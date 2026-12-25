@@ -97,9 +97,12 @@ function Preview({ onboarding, saved }: { onboarding: Onboarding; saved: boolean
 
   // Any tap on the preview pumps the "Create account to unlock" button: it
   // pulses, and scrolls into view when the guest clicked further down the page.
-  React.useEffect(() => () => {
-    if (pumpTimer.current) clearTimeout(pumpTimer.current);
-  }, []);
+  React.useEffect(
+    () => () => {
+      if (pumpTimer.current) clearTimeout(pumpTimer.current);
+    },
+    [],
+  );
 
   const pumpCta = () => {
     if (saved) return;
@@ -134,10 +137,7 @@ function Preview({ onboarding, saved }: { onboarding: Onboarding; saved: boolean
 
       {!saved && (
         <div ref={ctaRef} className="mt-6">
-          <Button
-            asChild
-            className={`h-11 px-6 font-bold ${pumped ? "dp-cta-pumped" : ""}`}
-          >
+          <Button asChild className={`h-11 px-6 font-bold ${pumped ? "dp-cta-pumped" : ""}`}>
             <Link to="/auth" search={{ redirect: "demo" }}>
               Create account to unlock
             </Link>
@@ -255,8 +255,6 @@ function Preview({ onboarding, saved }: { onboarding: Onboarding; saved: boolean
           ))}
         </div>
       </LockedPanel>
-
-
     </div>
   );
 }
@@ -361,7 +359,13 @@ function weeklyNutrition(macros: MacroTargets): NutritionDay[] {
       Math.round(kcal * kcalSplit[0]),
       Math.round(kcal * kcalSplit[1]),
       Math.round(kcal * kcalSplit[2]),
-      Math.max(0, kcal - Math.round(kcal * kcalSplit[0]) - Math.round(kcal * kcalSplit[1]) - Math.round(kcal * kcalSplit[2])),
+      Math.max(
+        0,
+        kcal -
+          Math.round(kcal * kcalSplit[0]) -
+          Math.round(kcal * kcalSplit[1]) -
+          Math.round(kcal * kcalSplit[2]),
+      ),
     ];
     return {
       day,
@@ -372,7 +376,6 @@ function weeklyNutrition(macros: MacroTargets): NutritionDay[] {
       fat,
       meals: meals.map((m, i) => ({ label: m[0], name: m[1], kcal: mealKcal[i] ?? kcal })),
     };
-
   });
 }
 

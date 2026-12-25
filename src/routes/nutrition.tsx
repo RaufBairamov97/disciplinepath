@@ -508,9 +508,17 @@ function MealPlanCard({
   onLog: (m: PlannedMeal) => void;
 }) {
   const [day, setDay] = React.useState(() => new Date().getDay());
-  const plan = React.useMemo(() => buildMealPlan(macros, onboarding, day), [macros, onboarding, day]);
+  const plan = React.useMemo(
+    () => buildMealPlan(macros, onboarding, day),
+    [macros, onboarding, day],
+  );
   const total = plan.reduce(
-    (a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein, carbs: a.carbs + m.carbs, fat: a.fat + m.fat }),
+    (a, m) => ({
+      kcal: a.kcal + m.kcal,
+      protein: a.protein + m.protein,
+      carbs: a.carbs + m.carbs,
+      fat: a.fat + m.fat,
+    }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0 },
   );
   return (
@@ -612,10 +620,18 @@ function GroceryList({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="dp-kicker">Grocery list</p>
         <div className="flex gap-2">
-          <Button size="sm" variant={scope === "week" ? "default" : "outline"} onClick={() => setScope("week")}>
+          <Button
+            size="sm"
+            variant={scope === "week" ? "default" : "outline"}
+            onClick={() => setScope("week")}
+          >
             Whole week
           </Button>
-          <Button size="sm" variant={scope === "day" ? "default" : "outline"} onClick={() => setScope("day")}>
+          <Button
+            size="sm"
+            variant={scope === "day" ? "default" : "outline"}
+            onClick={() => setScope("day")}
+          >
             {DAY_NAMES[day]}
           </Button>
           <Button size="sm" variant="outline" onClick={copy}>

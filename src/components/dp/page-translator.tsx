@@ -87,7 +87,8 @@ export function PageTranslator() {
         for (const a of ATTRS) {
           const cur = el.getAttribute(a);
           if (cur == null) continue;
-          if (store[a] === undefined || (cur !== store[a] && cur !== lookupSilent(store[a]))) store[a] = cur;
+          if (store[a] === undefined || (cur !== store[a] && cur !== lookupSilent(store[a])))
+            store[a] = cur;
           if (!translatable(store[a])) continue;
           const next = lang === "EN" ? store[a] : lookup(store[a]);
           if (next !== null && next !== cur) el.setAttribute(a, next);

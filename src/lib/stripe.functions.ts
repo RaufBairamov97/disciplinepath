@@ -9,7 +9,12 @@ function originFromRequest(): string {
   return origin || "https://dspn.lovable.app";
 }
 
-async function userEmail(context: { supabase: { auth: { getUser: () => Promise<{ data: { user: { email?: string | null } | null } }> } }; claims: { email?: string } }): Promise<string> {
+async function userEmail(context: {
+  supabase: {
+    auth: { getUser: () => Promise<{ data: { user: { email?: string | null } | null } }> };
+  };
+  claims: { email?: string };
+}): Promise<string> {
   const fromClaims = context.claims?.email;
   if (fromClaims) return fromClaims;
   const { data } = await context.supabase.auth.getUser();
@@ -20,7 +25,9 @@ async function userEmail(context: { supabase: { auth: { getUser: () => Promise<{
 /** Creates a Stripe Checkout session for the chosen monthly contribution. */
 export const createStripeCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ priceId: z.string().startsWith("price_") }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ priceId: z.string().startsWith("price_") }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const stripe = getStripe();
     const email = await userEmail(context);
@@ -52,11 +59,17 @@ export const checkStripeSubscription = createServerFn({ method: "GET" })
 
     const customers = await stripe.customers.list({ email, limit: 1 });
     const customer = customers.data[0];
-    if (!customer) return { subscribed: false, amount: null, currentPeriodEnd: null, cancelAtPeriodEnd: false };
+    if (!customer)
+      return { subscribed: false, amount: null, currentPeriodEnd: null, cancelAtPeriodEnd: false };
 
-    const subs = await stripe.subscriptions.list({ customer: customer.id, status: "active", limit: 1 });
+    const subs = await stripe.subscriptions.list({
+      customer: customer.id,
+      status: "active",
+      limit: 1,
+    });
     const sub = subs.data[0];
-    if (!sub) return { subscribed: false, amount: null, currentPeriodEnd: null, cancelAtPeriodEnd: false };
+    if (!sub)
+      return { subscribed: false, amount: null, currentPeriodEnd: null, cancelAtPeriodEnd: false };
 
     const item = sub.items.data[0];
     const rawEnd =

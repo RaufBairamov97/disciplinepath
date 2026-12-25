@@ -68,21 +68,21 @@ dp-fitness/
 
 **Layer rules**
 
-| Layer | Where | Notes |
-|---|---|---|
-| Components | `src/components/` | Presentational only; no direct DB calls |
-| Routing / pages | `src/routes/` | One file per route; guards in `app-shell.tsx` |
-| Services / controllers | `src/lib/*.functions.ts` | `createServerFn` RPC; validate input with Zod |
-| Models | `src/lib/dp-types.ts` + DB migrations | TS types mirror table schemas |
-| Utilities | `src/lib/`, `src/hooks/` | Pure, unit-testable functions |
+| Layer                  | Where                                 | Notes                                         |
+| ---------------------- | ------------------------------------- | --------------------------------------------- |
+| Components             | `src/components/`                     | Presentational only; no direct DB calls       |
+| Routing / pages        | `src/routes/`                         | One file per route; guards in `app-shell.tsx` |
+| Services / controllers | `src/lib/*.functions.ts`              | `createServerFn` RPC; validate input with Zod |
+| Models                 | `src/lib/dp-types.ts` + DB migrations | TS types mirror table schemas                 |
+| Utilities              | `src/lib/`, `src/hooks/`              | Pure, unit-testable functions                 |
 
 ## 2. Environments
 
-| Env | URL | Notes |
-|---|---|---|
-| local | `http://localhost:8080` | Vite dev server; `.env` from `.env.example` |
-| staging | `project--<id>-dev.lovable.app` | Latest preview build; staging secrets |
-| production | `project--<id>.lovable.app` | Published deployment; prod secrets |
+| Env        | URL                             | Notes                                       |
+| ---------- | ------------------------------- | ------------------------------------------- |
+| local      | `http://localhost:8080`         | Vite dev server; `.env` from `.env.example` |
+| staging    | `project--<id>-dev.lovable.app` | Latest preview build; staging secrets       |
+| production | `project--<id>.lovable.app`     | Published deployment; prod secrets          |
 
 Secrets (JWT_SECRET, MONETIZATION_API_KEY, DB credentials) live in
 **Project Settings → Secrets**, never in git. Only `.env.example` is committed.

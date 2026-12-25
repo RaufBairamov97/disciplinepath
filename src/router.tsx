@@ -24,7 +24,9 @@ export const getRouter = () => {
     defaultPendingMinMs: 300,
     defaultPendingComponent: () => <LoadingScreen label="Loading…" />,
     // Provide the QueryClient above every route (pending/error/not-found screens too).
-    Wrap: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    Wrap: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
   });
 
   return router;

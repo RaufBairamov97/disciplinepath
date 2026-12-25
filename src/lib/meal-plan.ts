@@ -37,61 +37,238 @@ const F = {
 } satisfies Record<string, Food>;
 
 type Extra = { name: string; qty: number; unit: string };
-type Template = { title: string; protein: Food; carb: Food; fat: Food; extras: Extra[]; steps: string[] };
+type Template = {
+  title: string;
+  protein: Food;
+  carb: Food;
+  fat: Food;
+  extras: Extra[];
+  steps: string[];
+};
 const x = (name: string, qty: number, unit: string): Extra => ({ name, qty, unit });
 
 const BREAKFAST: Template[] = [
-  { title: "Protein oats", protein: F.whey, carb: F.oats, fat: F.pb,
+  {
+    title: "Protein oats",
+    protein: F.whey,
+    carb: F.oats,
+    fat: F.pb,
     extras: [x("Milk or water", 200, "ml"), x("Blueberries", 60, "g"), x("Cinnamon", 1, "tsp")],
-    steps: ["Simmer oats in the milk/water for 4–5 min, stirring.", "Off the heat, stir in the whey until smooth.", "Top with blueberries, peanut butter and cinnamon."] },
-  { title: "Eggs on toast", protein: F.whites, carb: F.bread, fat: F.eggs,
-    extras: [x("Baby spinach", 40, "g"), x("Cherry tomatoes", 80, "g"), x("Salt & pepper", 1, "pinch")],
-    steps: ["Toast the bread.", "Whisk eggs and egg whites with salt and pepper.", "Wilt spinach in a non-stick pan, add eggs and scramble on low heat.", "Serve on toast with halved tomatoes."] },
-  { title: "Yogurt bowl", protein: F.greek, carb: F.berries, fat: F.almonds,
+    steps: [
+      "Simmer oats in the milk/water for 4–5 min, stirring.",
+      "Off the heat, stir in the whey until smooth.",
+      "Top with blueberries, peanut butter and cinnamon.",
+    ],
+  },
+  {
+    title: "Eggs on toast",
+    protein: F.whites,
+    carb: F.bread,
+    fat: F.eggs,
+    extras: [
+      x("Baby spinach", 40, "g"),
+      x("Cherry tomatoes", 80, "g"),
+      x("Salt & pepper", 1, "pinch"),
+    ],
+    steps: [
+      "Toast the bread.",
+      "Whisk eggs and egg whites with salt and pepper.",
+      "Wilt spinach in a non-stick pan, add eggs and scramble on low heat.",
+      "Serve on toast with halved tomatoes.",
+    ],
+  },
+  {
+    title: "Yogurt bowl",
+    protein: F.greek,
+    carb: F.berries,
+    fat: F.almonds,
     extras: [x("Honey", 1, "tsp"), x("Chia seeds", 1, "tbsp")],
-    steps: ["Spoon yogurt into a bowl.", "Top with berries, chopped almonds and chia.", "Drizzle with honey."] },
-  { title: "Breakfast wrap", protein: F.eggs, carb: F.wrap, fat: F.avocado,
+    steps: [
+      "Spoon yogurt into a bowl.",
+      "Top with berries, chopped almonds and chia.",
+      "Drizzle with honey.",
+    ],
+  },
+  {
+    title: "Breakfast wrap",
+    protein: F.eggs,
+    carb: F.wrap,
+    fat: F.avocado,
     extras: [x("Bell pepper", 60, "g"), x("Red onion", 30, "g"), x("Salsa", 2, "tbsp")],
-    steps: ["Sauté diced pepper and onion 3 min.", "Add beaten eggs and scramble.", "Warm the wrap, fill with eggs, sliced avocado and salsa, then roll."] },
+    steps: [
+      "Sauté diced pepper and onion 3 min.",
+      "Add beaten eggs and scramble.",
+      "Warm the wrap, fill with eggs, sliced avocado and salsa, then roll.",
+    ],
+  },
 ];
 const LUNCH: Template[] = [
-  { title: "Chicken rice bowl", protein: F.chicken, carb: F.rice, fat: F.olive,
-    extras: [x("Mixed salad leaves", 60, "g"), x("Cucumber", 80, "g"), x("Lemon", 0.5, "pc"), x("Garlic", 1, "clove"), x("Paprika", 1, "tsp")],
-    steps: ["Season chicken with paprika, crushed garlic, salt and half the oil.", "Pan-fry 5–6 min per side until 74°C inside; rest and slice.", "Serve over rice with leaves and cucumber, dressed with lemon and the rest of the oil."] },
-  { title: "Turkey quinoa bowl", protein: F.turkey, carb: F.quinoa, fat: F.avocado,
-    extras: [x("Cherry tomatoes", 80, "g"), x("Cucumber", 80, "g"), x("Cumin", 1, "tsp"), x("Lime", 0.5, "pc")],
-    steps: ["Brown turkey mince with cumin, salt and pepper, 6–8 min.", "Layer quinoa, turkey, tomatoes and cucumber.", "Top with sliced avocado and a squeeze of lime."] },
-  { title: "Chicken pasta", protein: F.chicken, carb: F.pasta, fat: F.olive,
-    extras: [x("Broccoli", 120, "g"), x("Garlic", 2, "clove"), x("Chilli flakes", 1, "pinch"), x("Parmesan", 10, "g")],
-    steps: ["Cook pasta; add broccoli florets for the last 3 min, then drain.", "Fry diced chicken in the oil 6–7 min; add sliced garlic and chilli for 1 min.", "Toss with pasta and broccoli, finish with grated parmesan."] },
-  { title: "Tofu stir-fry", protein: F.tofu, carb: F.rice, fat: F.olive,
-    extras: [x("Stir-fry vegetables", 150, "g"), x("Soy sauce", 1, "tbsp"), x("Fresh ginger", 1, "tsp"), x("Garlic", 1, "clove")],
-    steps: ["Press and cube tofu; fry in the oil until golden, 6–8 min.", "Add vegetables, grated ginger and garlic; stir-fry 3–4 min.", "Add soy sauce, toss and serve over rice."] },
+  {
+    title: "Chicken rice bowl",
+    protein: F.chicken,
+    carb: F.rice,
+    fat: F.olive,
+    extras: [
+      x("Mixed salad leaves", 60, "g"),
+      x("Cucumber", 80, "g"),
+      x("Lemon", 0.5, "pc"),
+      x("Garlic", 1, "clove"),
+      x("Paprika", 1, "tsp"),
+    ],
+    steps: [
+      "Season chicken with paprika, crushed garlic, salt and half the oil.",
+      "Pan-fry 5–6 min per side until 74°C inside; rest and slice.",
+      "Serve over rice with leaves and cucumber, dressed with lemon and the rest of the oil.",
+    ],
+  },
+  {
+    title: "Turkey quinoa bowl",
+    protein: F.turkey,
+    carb: F.quinoa,
+    fat: F.avocado,
+    extras: [
+      x("Cherry tomatoes", 80, "g"),
+      x("Cucumber", 80, "g"),
+      x("Cumin", 1, "tsp"),
+      x("Lime", 0.5, "pc"),
+    ],
+    steps: [
+      "Brown turkey mince with cumin, salt and pepper, 6–8 min.",
+      "Layer quinoa, turkey, tomatoes and cucumber.",
+      "Top with sliced avocado and a squeeze of lime.",
+    ],
+  },
+  {
+    title: "Chicken pasta",
+    protein: F.chicken,
+    carb: F.pasta,
+    fat: F.olive,
+    extras: [
+      x("Broccoli", 120, "g"),
+      x("Garlic", 2, "clove"),
+      x("Chilli flakes", 1, "pinch"),
+      x("Parmesan", 10, "g"),
+    ],
+    steps: [
+      "Cook pasta; add broccoli florets for the last 3 min, then drain.",
+      "Fry diced chicken in the oil 6–7 min; add sliced garlic and chilli for 1 min.",
+      "Toss with pasta and broccoli, finish with grated parmesan.",
+    ],
+  },
+  {
+    title: "Tofu stir-fry",
+    protein: F.tofu,
+    carb: F.rice,
+    fat: F.olive,
+    extras: [
+      x("Stir-fry vegetables", 150, "g"),
+      x("Soy sauce", 1, "tbsp"),
+      x("Fresh ginger", 1, "tsp"),
+      x("Garlic", 1, "clove"),
+    ],
+    steps: [
+      "Press and cube tofu; fry in the oil until golden, 6–8 min.",
+      "Add vegetables, grated ginger and garlic; stir-fry 3–4 min.",
+      "Add soy sauce, toss and serve over rice.",
+    ],
+  },
 ];
 const SNACK: Template[] = [
-  { title: "Cottage cheese & fruit", protein: F.cottage, carb: F.banana, fat: F.almonds,
+  {
+    title: "Cottage cheese & fruit",
+    protein: F.cottage,
+    carb: F.banana,
+    fat: F.almonds,
     extras: [x("Cinnamon", 1, "pinch")],
-    steps: ["Slice banana over the cottage cheese.", "Top with chopped almonds and cinnamon."] },
-  { title: "Shake & banana", protein: F.whey, carb: F.banana, fat: F.pb,
+    steps: ["Slice banana over the cottage cheese.", "Top with chopped almonds and cinnamon."],
+  },
+  {
+    title: "Shake & banana",
+    protein: F.whey,
+    carb: F.banana,
+    fat: F.pb,
     extras: [x("Milk or water", 300, "ml"), x("Ice", 4, "cubes")],
-    steps: ["Blend whey, banana, peanut butter, milk/water and ice for 30 seconds."] },
-  { title: "Yogurt & berries", protein: F.greek, carb: F.berries, fat: F.almonds,
+    steps: ["Blend whey, banana, peanut butter, milk/water and ice for 30 seconds."],
+  },
+  {
+    title: "Yogurt & berries",
+    protein: F.greek,
+    carb: F.berries,
+    fat: F.almonds,
     extras: [x("Vanilla extract", 0.5, "tsp")],
-    steps: ["Stir vanilla into yogurt.", "Top with berries and almonds."] },
+    steps: ["Stir vanilla into yogurt.", "Top with berries and almonds."],
+  },
 ];
 const DINNER: Template[] = [
-  { title: "Salmon & potatoes", protein: F.salmon, carb: F.potato, fat: F.olive,
-    extras: [x("Green beans", 150, "g"), x("Lemon", 0.5, "pc"), x("Dill", 1, "tsp"), x("Garlic", 1, "clove")],
-    steps: ["Halve potatoes, toss in half the oil and roast at 200°C for 30 min.", "Add salmon with lemon slices and dill to the tray for the last 12–15 min.", "Steam beans 4–5 min; toss with remaining oil and crushed garlic."] },
-  { title: "Beef & sweet potato", protein: F.beef, carb: F.sweetPotato, fat: F.olive,
-    extras: [x("Zucchini", 120, "g"), x("Red onion", 60, "g"), x("Smoked paprika", 1, "tsp"), x("Rosemary", 1, "tsp")],
-    steps: ["Cube sweet potato, zucchini and onion; toss with oil, paprika and rosemary; roast at 200°C for 25–30 min.", "Season beef and sear 3–4 min per side; rest 5 min and slice."] },
-  { title: "White fish & rice", protein: F.cod, carb: F.rice, fat: F.avocado,
-    extras: [x("Asparagus", 120, "g"), x("Lime", 0.5, "pc"), x("Garlic", 1, "clove"), x("Fresh coriander", 1, "tbsp")],
-    steps: ["Season fish with garlic, salt and lime zest; bake at 200°C for 12 min.", "Griddle asparagus 4–5 min.", "Serve over rice with sliced avocado, coriander and lime juice."] },
-  { title: "Turkey chilli", protein: F.turkey, carb: F.rice, fat: F.olive,
-    extras: [x("Kidney beans (drained)", 80, "g"), x("Chopped tomatoes", 200, "g"), x("Bell pepper", 80, "g"), x("Onion", 60, "g"), x("Chilli powder", 1, "tsp"), x("Cumin", 1, "tsp")],
-    steps: ["Soften diced onion and pepper in the oil, 5 min.", "Add turkey and brown, then spices for 1 min.", "Add tomatoes and beans; simmer 15 min. Serve over rice."] },
+  {
+    title: "Salmon & potatoes",
+    protein: F.salmon,
+    carb: F.potato,
+    fat: F.olive,
+    extras: [
+      x("Green beans", 150, "g"),
+      x("Lemon", 0.5, "pc"),
+      x("Dill", 1, "tsp"),
+      x("Garlic", 1, "clove"),
+    ],
+    steps: [
+      "Halve potatoes, toss in half the oil and roast at 200°C for 30 min.",
+      "Add salmon with lemon slices and dill to the tray for the last 12–15 min.",
+      "Steam beans 4–5 min; toss with remaining oil and crushed garlic.",
+    ],
+  },
+  {
+    title: "Beef & sweet potato",
+    protein: F.beef,
+    carb: F.sweetPotato,
+    fat: F.olive,
+    extras: [
+      x("Zucchini", 120, "g"),
+      x("Red onion", 60, "g"),
+      x("Smoked paprika", 1, "tsp"),
+      x("Rosemary", 1, "tsp"),
+    ],
+    steps: [
+      "Cube sweet potato, zucchini and onion; toss with oil, paprika and rosemary; roast at 200°C for 25–30 min.",
+      "Season beef and sear 3–4 min per side; rest 5 min and slice.",
+    ],
+  },
+  {
+    title: "White fish & rice",
+    protein: F.cod,
+    carb: F.rice,
+    fat: F.avocado,
+    extras: [
+      x("Asparagus", 120, "g"),
+      x("Lime", 0.5, "pc"),
+      x("Garlic", 1, "clove"),
+      x("Fresh coriander", 1, "tbsp"),
+    ],
+    steps: [
+      "Season fish with garlic, salt and lime zest; bake at 200°C for 12 min.",
+      "Griddle asparagus 4–5 min.",
+      "Serve over rice with sliced avocado, coriander and lime juice.",
+    ],
+  },
+  {
+    title: "Turkey chilli",
+    protein: F.turkey,
+    carb: F.rice,
+    fat: F.olive,
+    extras: [
+      x("Kidney beans (drained)", 80, "g"),
+      x("Chopped tomatoes", 200, "g"),
+      x("Bell pepper", 80, "g"),
+      x("Onion", 60, "g"),
+      x("Chilli powder", 1, "tsp"),
+      x("Cumin", 1, "tsp"),
+    ],
+    steps: [
+      "Soften diced onion and pepper in the oil, 5 min.",
+      "Add turkey and brown, then spices for 1 min.",
+      "Add tomatoes and beans; simmer 15 min. Serve over rice.",
+    ],
+  },
 ];
 
 export type PlannedItem = { name: string; amount: string; qty: number; unit: string };
@@ -139,7 +316,9 @@ const EXTRA_NUTRITION: Record<string, { p: number; c: number; f: number; per: nu
 };
 
 function extrasMacros(t: Template) {
-  let p = 0, c = 0, f = 0;
+  let p = 0,
+    c = 0,
+    f = 0;
   for (const e of t.extras) {
     const n = EXTRA_NUTRITION[e.name];
     if (!n) continue;
@@ -184,9 +363,19 @@ function solve(slot: PlannedMeal["slot"], t: Template, target: MacroTargets): Pl
 
   const items: PlannedItem[] = parts
     .filter(([, g]) => g > 0)
-    .map(([food, g]) => ({ name: food.name, amount: `${g}${food.unit ?? "g"}`, qty: g, unit: food.unit ?? "g" }));
+    .map(([food, g]) => ({
+      name: food.name,
+      amount: `${g}${food.unit ?? "g"}`,
+      qty: g,
+      unit: food.unit ?? "g",
+    }));
   for (const e of t.extras)
-    items.push({ name: e.name, amount: `${e.qty}${/^(g|ml)$/.test(e.unit) ? "" : " "}${e.unit}`, qty: e.qty, unit: e.unit });
+    items.push({
+      name: e.name,
+      amount: `${e.qty}${/^(g|ml)$/.test(e.unit) ? "" : " "}${e.unit}`,
+      qty: e.qty,
+      unit: e.unit,
+    });
 
   return {
     slot,
@@ -208,7 +397,9 @@ export function buildMealPlan(
   const vegFriendly = /vegan|vegetarian|plant/i.test(onboarding?.otherConditions ?? "");
   const pick = (list: Template[], offset: number) => {
     const pool = vegFriendly
-      ? list.filter((t) => ![F.chicken, F.turkey, F.beef, F.salmon, F.cod].includes(t.protein as never))
+      ? list.filter(
+          (t) => ![F.chicken, F.turkey, F.beef, F.salmon, F.cod].includes(t.protein as never),
+        )
       : list;
     const use = pool.length ? pool : list;
     return use[(dayIndex + offset) % use.length]!;
