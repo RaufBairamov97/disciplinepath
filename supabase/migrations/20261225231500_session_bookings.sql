@@ -64,5 +64,27 @@ CREATE POLICY "Coaches answer bookings" ON public.session_bookings FOR UPDATE TO
 CREATE POLICY "Clients erase own bookings" ON public.session_bookings FOR DELETE TO authenticated
   USING (auth.uid() = client_id);
 
+-- Five sessions a month, counted by the (UTC) month the session is in. Declined
+-- and cancelled ones do not count.
+CREATE FUNCTION public.enforce_booking_limit() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+BEGIN
+  -- One request at a time per client, so two sent together cannot both pass.
+  PERFORM pg_advisory_xact_lock(hashtextextended('session_bookings:' || NEW.client_id::text, 0));
+  IF (
+    SELECT count(*) FROM public.session_bookings
+    WHERE client_id = NEW.client_id AND status IN ('requested', 'confirmed')
+      AND date_trunc('month', starts_at, 'UTC') = date_trunc('month', NEW.starts_at, 'UTC')
+  ) >= 5 THEN
+    RAISE EXCEPTION 'monthly session limit reached' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.enforce_booking_limit() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER session_bookings_limit BEFORE INSERT ON public.session_bookings
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_booking_limit();
+
 CREATE TRIGGER session_bookings_updated BEFORE UPDATE ON public.session_bookings
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();

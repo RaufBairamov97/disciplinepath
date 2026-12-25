@@ -2,12 +2,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { SESSIONS_PER_MONTH } from "@/lib/plans";
 
 export type Booking = Database["public"]["Tables"]["session_bookings"]["Row"];
 export type BookingAnswer = "confirmed" | "declined" | "cancelled";
 
 /** Postgres code for the rule that stops a coach confirming overlapping sessions. */
 const OVERLAP = "23P01";
+
+/** Raised by the database when the month's sessions are used up. */
+const LIMIT_REACHED = "P0001";
+
+/** Requested and confirmed sessions in the same (UTC) month as `date`. */
+export function sessionsInMonth(bookings: Booking[], date: Date): number {
+  const month = date.toISOString().slice(0, 7);
+  return bookings.filter(
+    (b) =>
+      (b.status === "requested" || b.status === "confirmed") &&
+      new Date(b.starts_at).toISOString().slice(0, 7) === month,
+  ).length;
+}
 
 /** Clients get their own bookings and coaches get everyone's: the database decides. */
 export function useBookings(userId: string | null | undefined) {
@@ -44,7 +58,10 @@ export function useRequestBooking(userId: string | null | undefined) {
         location: input.location,
         notes: input.notes,
       });
-      if (error) throw error;
+      if (error?.code === LIMIT_REACHED) {
+        throw new Error(`You have used your ${SESSIONS_PER_MONTH} sessions for that month.`);
+      }
+      if (error) throw new Error("Your request was not sent. Please try again.");
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bookings"] }),
   });

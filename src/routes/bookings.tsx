@@ -15,6 +15,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth-context";
 import {
   useAnswerBooking,
+  sessionsInMonth,
   useBookings,
   useCancelBooking,
   useRequestBooking,
@@ -23,7 +24,7 @@ import {
 } from "@/lib/bookings";
 import { usePlanAccess } from "@/lib/coaching";
 import { useDP } from "@/lib/dp-store";
-import { BOOKING_MIN } from "@/lib/plans";
+import { BOOKING_MIN, SESSIONS_PER_MONTH } from "@/lib/plans";
 
 export const Route = createFileRoute("/bookings")({
   staticData: { sitemap: false },
@@ -78,7 +79,7 @@ function ClientBookings({ userId }: { userId: string | undefined }) {
           Your plan could not be checked. Refresh the page to try again.
         </p>
       ) : access.data ? (
-        <RequestForm userId={userId!} />
+        <RequestForm userId={userId!} bookings={bookings.data ?? []} />
       ) : (
         <CoachingLocked feature="In-person sessions" from={BOOKING_MIN}>
           <SampleRows
@@ -120,7 +121,7 @@ function ClientBookings({ userId }: { userId: string | undefined }) {
   );
 }
 
-function RequestForm({ userId }: { userId: string }) {
+function RequestForm({ userId, bookings }: { userId: string; bookings: Booking[] }) {
   const request = useRequestBooking(userId);
   const [day, setDay] = React.useState<Date | undefined>();
   const [time, setTime] = React.useState("10:00");
@@ -135,6 +136,9 @@ function RequestForm({ userId }: { userId: string }) {
     at.setHours(hours, mins, 0, 0);
     return at;
   }, [day, time]);
+
+  const used = startsAt ? sessionsInMonth(bookings, startsAt) : 0;
+  const full = used >= SESSIONS_PER_MONTH;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,7 +155,7 @@ function RequestForm({ userId }: { userId: string }) {
           setNotes("");
           toast.success("Request sent. Your coach confirms it next.");
         },
-        onError: () => toast.error("Your request was not sent. Please try again."),
+        onError: (error) => toast.error(error.message),
       },
     );
   };
@@ -168,6 +172,13 @@ function RequestForm({ userId }: { userId: string }) {
           className="mt-2 border border-border [--cell-size:2.5rem]"
         />
       </div>
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {!startsAt
+          ? `Your plan includes ${SESSIONS_PER_MONTH} sessions a month.`
+          : full
+            ? `You have used all ${SESSIONS_PER_MONTH} sessions for that month. Pick another month.`
+            : `${used} of ${SESSIONS_PER_MONTH} sessions used that month.`}
+      </p>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label htmlFor="booking-time">Start time</Label>
@@ -223,7 +234,7 @@ function RequestForm({ userId }: { userId: string }) {
       <Button
         type="submit"
         className="h-11 w-full font-bold"
-        disabled={!startsAt || location.trim().length < 3 || request.isPending}
+        disabled={!startsAt || full || location.trim().length < 3 || request.isPending}
       >
         {request.isPending ? "Sending…" : "Ask for this session"}
       </Button>
