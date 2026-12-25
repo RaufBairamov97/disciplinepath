@@ -6,6 +6,7 @@
  * final step, so users can move freely backwards without losing answers.
  */
 import * as React from "react";
+import { accountKey, DRAFT_KEY } from "@/lib/account-storage";
 import { z } from "zod";
 import { apiClient } from "@/lib/api/client";
 import {
@@ -43,8 +44,6 @@ const DEFAULT_DRAFT: OnboardingDraft = {
   targetWeightKg: "76",
   activityLevel: "moderate",
 };
-
-const DRAFT_KEY = "dp_onboarding_draft_v1";
 
 function toSubmission(d: OnboardingDraft): OnboardingSubmission | null {
   const parsed = onboardingSubmissionSchema.safeParse({
@@ -92,7 +91,11 @@ function stepError(step: number, d: OnboardingDraft): string | null {
 
 export type SavedProfile = ProgramFit & { isOnboarded: boolean };
 
-export function useOnboardingFlow(options?: { onSaved?: (profile: SavedProfile) => void }) {
+export function useOnboardingFlow(
+  accountId: string | null,
+  options?: { onSaved?: (profile: SavedProfile) => void },
+) {
+  const draftKey = accountKey(DRAFT_KEY, accountId);
   const [step, setStep] = React.useState(0);
   const [draft, setDraft] = React.useState<OnboardingDraft>(DEFAULT_DRAFT);
   const [error, setError] = React.useState<string | null>(null);
@@ -103,20 +106,20 @@ export function useOnboardingFlow(options?: { onSaved?: (profile: SavedProfile) 
   // Restore an unfinished draft so a reload never costs answers.
   React.useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(DRAFT_KEY);
+      const raw = window.localStorage.getItem(draftKey);
       if (raw) setDraft({ ...DEFAULT_DRAFT, ...(JSON.parse(raw) as Partial<OnboardingDraft>) });
     } catch {
       /* storage unavailable */
     }
-  }, []);
+  }, [draftKey]);
 
   React.useEffect(() => {
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      window.localStorage.setItem(draftKey, JSON.stringify(draft));
     } catch {
       /* storage unavailable */
     }
-  }, [draft]);
+  }, [draft, draftKey]);
 
   const set = React.useCallback(
     <K extends keyof OnboardingDraft>(key: K, value: OnboardingDraft[K]) => {
@@ -205,9 +208,9 @@ export function useOnboardingFlow(options?: { onSaved?: (profile: SavedProfile) 
   };
 }
 
-export function clearOnboardingDraft() {
+export function clearOnboardingDraft(accountId: string | null) {
   try {
-    window.localStorage.removeItem(DRAFT_KEY);
+    window.localStorage.removeItem(accountKey(DRAFT_KEY, accountId));
   } catch {
     /* storage unavailable */
   }

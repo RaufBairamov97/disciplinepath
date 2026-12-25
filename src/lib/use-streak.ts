@@ -18,16 +18,15 @@ import {
   type StreakStats,
 } from "@/lib/gamification";
 import { useDP } from "@/lib/dp-store";
-
-const LOCAL_KEY = "dp.streak.local";
+import { accountIdOf, accountKey, STREAK_KEY } from "@/lib/account-storage";
 
 type ActivityKind = "workout" | "daily-targets";
 type StreakEnvelope = { data: { streak: StreakStats & { unlockedNow?: BadgeId[] } } };
 
-function readLocal(): StreakStats {
+function readLocal(accountId: string | null): StreakStats {
   if (typeof window === "undefined") return emptyStreakStats;
   try {
-    const raw = window.localStorage.getItem(LOCAL_KEY);
+    const raw = window.localStorage.getItem(accountKey(STREAK_KEY, accountId));
     return raw
       ? { ...emptyStreakStats, ...(JSON.parse(raw) as Partial<StreakStats>) }
       : emptyStreakStats;
@@ -36,16 +35,19 @@ function readLocal(): StreakStats {
   }
 }
 
-function writeLocal(stats: StreakStats) {
+function writeLocal(accountId: string | null, stats: StreakStats) {
   try {
-    window.localStorage.setItem(LOCAL_KEY, JSON.stringify(stats));
+    window.localStorage.setItem(accountKey(STREAK_KEY, accountId), JSON.stringify(stats));
   } catch {
     /* storage unavailable */
   }
 }
 
-function advanceLocal(activity: ActivityKind): { stats: StreakStats; unlockedNow: BadgeId[] } {
-  const prev = readLocal();
+function advanceLocal(
+  accountId: string | null,
+  activity: ActivityKind,
+): { stats: StreakStats; unlockedNow: BadgeId[] } {
+  const prev = readLocal(accountId);
   const advanced = nextStreak(prev, dayKey());
   const totalWorkouts = activity === "workout" ? prev.totalWorkouts + 1 : prev.totalWorkouts;
   const unlockedNow = newlyUnlocked(
@@ -59,13 +61,14 @@ function advanceLocal(activity: ActivityKind): { stats: StreakStats; unlockedNow
     totalWorkouts,
     unlockedBadges: [...prev.unlockedBadges, ...unlockedNow],
   };
-  writeLocal(stats);
+  writeLocal(accountId, stats);
   return { stats, unlockedNow };
 }
 
 export function useStreak() {
   const { state } = useDP();
   const remote = Boolean(state.user) && state.user?.provider !== "demo";
+  const accountId = accountIdOf(state.user);
   const queryClient = useQueryClient();
   const queryKey = React.useMemo(
     () => ["users", "streak", state.user?.id ?? "guest"],
@@ -81,13 +84,13 @@ export function useStreak() {
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
     queryFn: async (): Promise<StreakStats> => {
-      if (!remote) return readLocal();
+      if (!remote) return readLocal(accountId);
       try {
         const res = await apiClient.get<StreakEnvelope>("/v1/users/streak");
         return res?.data?.streak ?? emptyStreakStats;
       } catch (error) {
         // Not onboarded yet / offline — fall back to the local record.
-        if (error instanceof ApiClientError) return readLocal();
+        if (error instanceof ApiClientError) return readLocal(accountId);
         throw error;
       }
     },
@@ -95,14 +98,14 @@ export function useStreak() {
 
   const mutation = useMutation({
     mutationFn: async (activity: ActivityKind = "workout") => {
-      if (!remote) return advanceLocal(activity);
+      if (!remote) return advanceLocal(accountId, activity);
       try {
         const res = await apiClient.post<StreakEnvelope>("/v1/users/streak", { activity });
         const streak = res?.data?.streak;
-        if (!streak) return advanceLocal(activity);
+        if (!streak) return advanceLocal(accountId, activity);
         return { stats: streak as StreakStats, unlockedNow: streak.unlockedNow ?? [] };
       } catch (error) {
-        if (error instanceof ApiClientError) return advanceLocal(activity);
+        if (error instanceof ApiClientError) return advanceLocal(accountId, activity);
         throw error;
       }
     },

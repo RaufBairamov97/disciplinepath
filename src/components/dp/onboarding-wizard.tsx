@@ -10,6 +10,8 @@ import {
   FITNESS_GOALS,
 } from "@/lib/program-fit";
 import { useOnboardingFlow, type SavedProfile } from "@/lib/use-onboarding-flow";
+import { accountIdOf } from "@/lib/account-storage";
+import { useDP } from "@/lib/dp-store";
 import { cn } from "@/lib/utils";
 
 function Choice({
@@ -154,8 +156,18 @@ function ProgramFitStep({
   );
 }
 
-export function OnboardingWizard({ onFinished }: { onFinished?: (profile: SavedProfile) => void }) {
-  const flow = useOnboardingFlow();
+type WizardProps = { onFinished?: (profile: SavedProfile) => void };
+
+/** Waits for the account, and starts fresh whenever a different one opens. */
+export function OnboardingWizard(props: WizardProps) {
+  const { ready, authReady, state } = useDP();
+  if (!ready || !authReady) return null;
+  const accountId = accountIdOf(state.user);
+  return <WizardForm key={accountId ?? "guest"} accountId={accountId} {...props} />;
+}
+
+function WizardForm({ accountId, onFinished }: WizardProps & { accountId: string | null }) {
+  const flow = useOnboardingFlow(accountId);
 
   return (
     <section className="border border-border bg-surface/40 p-4 sm:p-6">

@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/dialog";
 import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
 import { apiClient, ApiClientError } from "@/lib/api/client";
+import { accountIdOf } from "@/lib/account-storage";
+import { useDP } from "@/lib/dp-store";
 import { recommendWorkoutPlan, type WorkoutPlan } from "@/lib/workout-library";
 import type { SubstituteCandidate } from "@/lib/workout-library";
 import {
@@ -55,28 +57,28 @@ export const Route = createFileRoute("/session")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: SessionPage,
+  component: SessionRoute,
 });
 
 /** Offline-first plan: cache first paint, refresh from the API when online. */
-function useRecommendedPlan() {
+function useRecommendedPlan(accountId: string | null) {
   const [cached, setCached] = React.useState<WorkoutPlan | null>(null);
   const [cacheChecked, setCacheChecked] = React.useState(false);
 
   React.useEffect(() => {
-    void workoutCache.loadPlan().then((entry) => {
+    void workoutCache.loadPlan(accountId).then((entry) => {
       if (entry?.plan) setCached(entry.plan);
       setCacheChecked(true);
     });
-  }, []);
+  }, [accountId]);
 
   const query = useQuery({
-    queryKey: ["workouts", "recommended"],
+    queryKey: ["workouts", "recommended", accountId],
     queryFn: async () => {
       const res = await apiClient.get<{ data: { plan: WorkoutPlan } }>("/v1/workouts/recommended");
       const plan = res?.data?.plan;
       if (!plan) throw new Error("No plan returned");
-      await workoutCache.savePlan(plan);
+      await workoutCache.savePlan(accountId, plan);
       return plan;
     },
     enabled: cacheChecked,
@@ -163,9 +165,17 @@ function ExercisePreview({ exercise }: { exercise: SessionExercise }) {
   );
 }
 
-function SessionPage() {
+/** Waits for the account, and starts fresh whenever a different one opens. */
+function SessionRoute() {
+  const { ready, authReady, state } = useDP();
+  if (!ready || !authReady) return <LoadingScreen label="Loading your session…" />;
+  const accountId = accountIdOf(state.user);
+  return <SessionPage key={accountId ?? "guest"} accountId={accountId} />;
+}
+
+function SessionPage({ accountId }: { accountId: string | null }) {
   const gate = useDPGate({ requireFunnel: true });
-  const { plan, offline, loading } = useRecommendedPlan();
+  const { plan, offline, loading } = useRecommendedPlan(accountId);
   const [session, setSession] = React.useState<ActiveSession | null>(null);
   const [restored, setRestored] = React.useState(false);
   const [swapOpen, setSwapOpen] = React.useState(false);
@@ -175,17 +185,20 @@ function SessionPage() {
 
   // Restore a cached session on mount so a reload mid-workout loses nothing.
   React.useEffect(() => {
-    void workoutCache.loadSession().then((s) => {
+    void workoutCache.loadSession(accountId).then((s) => {
       if (s && !s.completed) setSession(s);
       setRestored(true);
     });
-  }, []);
+  }, [accountId]);
 
   // Persist every change straight to the offline cache.
-  const persist = React.useCallback((next: ActiveSession) => {
-    setSession(next);
-    void workoutCache.saveSession(next);
-  }, []);
+  const persist = React.useCallback(
+    (next: ActiveSession) => {
+      setSession(next);
+      void workoutCache.saveSession(accountId, next);
+    },
+    [accountId],
+  );
 
   const current = session?.exercises[session.currentIndex] ?? null;
 
@@ -267,7 +280,7 @@ function SessionPage() {
 
   const finish = () => {
     if (!session) return;
-    void workoutCache.clearSession();
+    void workoutCache.clearSession(accountId);
     setSession(null);
     toast.success("Session logged. No zero days.");
   };

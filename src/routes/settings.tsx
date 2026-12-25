@@ -1,4 +1,5 @@
-import { setLang, useT } from "@/lib/i18n";
+import { getLang, setLang, useT } from "@/lib/i18n";
+import { accountIdOf, accountKey, SETTINGS_KEY } from "@/lib/account-storage";
 import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { AppShell } from "@/components/dp/app-shell";
+import { AppShell, LoadingScreen } from "@/components/dp/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -49,7 +50,7 @@ export const Route = createFileRoute("/settings")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: SettingsPage,
+  component: SettingsRoute,
 });
 
 const PUSH_MESSAGES: Record<string, string> = {
@@ -86,8 +87,6 @@ type LocalPrefs = {
   visibility: "private" | "coach" | "public";
 };
 
-const PREFS_KEY = "dp_settings_v1";
-
 const defaultPrefs: LocalPrefs = {
   avatar: null,
   username: "",
@@ -101,14 +100,16 @@ const defaultPrefs: LocalPrefs = {
   visibility: "coach",
 };
 
-function loadPrefs(): LocalPrefs {
+function loadPrefs(accountId: string | null): LocalPrefs {
+  // The language is a setting of this device, shared by everyone who uses it.
+  const language = getLang();
   try {
-    const raw = window.localStorage.getItem(PREFS_KEY);
-    if (raw) return { ...defaultPrefs, ...(JSON.parse(raw) as Partial<LocalPrefs>) };
+    const raw = window.localStorage.getItem(accountKey(SETTINGS_KEY, accountId));
+    if (raw) return { ...defaultPrefs, ...(JSON.parse(raw) as Partial<LocalPrefs>), language };
   } catch {
     /* unavailable storage — defaults */
   }
-  return defaultPrefs;
+  return { ...defaultPrefs, language };
 }
 
 function passwordStrength(pass: string) {
@@ -155,7 +156,15 @@ function Toggle({
   );
 }
 
-function SettingsPage() {
+/** Waits for the account, and starts fresh whenever a different one opens. */
+function SettingsRoute() {
+  const { ready, authReady, state } = useDP();
+  if (!ready || !authReady) return <LoadingScreen label="Loading your settings…" />;
+  const accountId = accountIdOf(state.user);
+  return <SettingsPage key={accountId ?? "guest"} accountId={accountId} />;
+}
+
+function SettingsPage({ accountId }: { accountId: string | null }) {
   const { state, exportData, eraseAllData } = useDP();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
@@ -175,18 +184,19 @@ function SettingsPage() {
   const [openingPortal, setOpeningPortal] = React.useState(false);
 
   React.useEffect(() => {
-    setPrefs(loadPrefs());
+    setPrefs(loadPrefs(accountId));
     setPrefsLoaded(true);
-  }, []);
+  }, [accountId]);
 
   React.useEffect(() => {
-    if (!prefsLoaded) return;
+    // Without an account there is nobody to save these for.
+    if (!prefsLoaded || !accountId) return;
     try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      window.localStorage.setItem(accountKey(SETTINGS_KEY, accountId), JSON.stringify(prefs));
     } catch {
       /* storage full (large avatar) — keep in memory */
     }
-  }, [prefs, prefsLoaded]);
+  }, [prefs, prefsLoaded, accountId]);
 
   const t = useT();
   const setPref = <K extends keyof LocalPrefs>(key: K, value: LocalPrefs[K]) =>

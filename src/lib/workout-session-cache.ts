@@ -6,6 +6,7 @@
  * IndexedDB is unavailable (private mode, older browsers).
  */
 import type { PlannedExercise, WorkoutPlan } from "./workout-library";
+import { accountKey } from "./account-storage";
 
 const DB_NAME = "dp-fitness";
 const DB_VERSION = 1;
@@ -114,19 +115,36 @@ async function readCache<T>(key: string): Promise<T | null> {
 
 export type CachedPlan = { plan: WorkoutPlan; cachedAt: string };
 
+async function clearCache(key: string) {
+  await idbDelete(key);
+  try {
+    localStorage.removeItem(lsKey(key));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Every entry belongs to one account; `null` is a guest. */
 export const workoutCache = {
-  savePlan: (plan: WorkoutPlan) =>
-    writeCache(PLAN_KEY, { plan, cachedAt: new Date().toISOString() }),
-  loadPlan: () => readCache<CachedPlan>(PLAN_KEY),
-  saveSession: (session: ActiveSession) => writeCache(SESSION_KEY, session),
-  loadSession: () => readCache<ActiveSession>(SESSION_KEY),
-  clearSession: async () => {
-    await idbDelete(SESSION_KEY);
-    try {
-      localStorage.removeItem(lsKey(SESSION_KEY));
-    } catch {
-      /* ignore */
-    }
+  savePlan: (accountId: string | null, plan: WorkoutPlan) =>
+    writeCache(accountKey(PLAN_KEY, accountId), { plan, cachedAt: new Date().toISOString() }),
+  loadPlan: (accountId: string | null) => readCache<CachedPlan>(accountKey(PLAN_KEY, accountId)),
+  saveSession: (accountId: string | null, session: ActiveSession) =>
+    writeCache(accountKey(SESSION_KEY, accountId), session),
+  loadSession: (accountId: string | null) =>
+    readCache<ActiveSession>(accountKey(SESSION_KEY, accountId)),
+  clearSession: (accountId: string | null) => clearCache(accountKey(SESSION_KEY, accountId)),
+  erase: async (accountId: string) => {
+    await clearCache(accountKey(SESSION_KEY, accountId));
+    await clearCache(accountKey(PLAN_KEY, accountId));
+  },
+  /** Hands an unfinished workout saved before keys included the account to its owner. */
+  claimLegacy: async (accountId: string) => {
+    const session = await readCache<ActiveSession>(SESSION_KEY);
+    if (!session) return;
+    const key = accountKey(SESSION_KEY, accountId);
+    if (!(await readCache(key))) await writeCache(key, session);
+    await clearCache(SESSION_KEY);
   },
 };
 
