@@ -507,6 +507,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      signed_waivers: {
+        Row: {
+          email: string
+          full_name: string
+          id: string
+          signature: string
+          signed_at: string
+          user_id: string | null
+          version: string
+        }
+        Insert: {
+          email?: string
+          full_name: string
+          id?: string
+          signature: string
+          signed_at?: string
+          user_id?: string | null
+          version: string
+        }
+        Update: {
+          email?: string
+          full_name?: string
+          id?: string
+          signature?: string
+          signed_at?: string
+          user_id?: string | null
+          version?: string
+        }
+        Relationships: []
+      }
       session_bookings: {
         Row: {
           client_id: string;

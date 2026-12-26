@@ -15,7 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChatPanel } from "@/components/dp/chat-panel";
-import { ClientCheckIns, ClientHealth } from "@/components/dp/coach-client-review";
+import {
+  ClientCheckIns,
+  ClientHealth,
+  ClientSignedForm,
+} from "@/components/dp/coach-client-review";
 import { ClientProgressCharts } from "@/components/dp/client-progress-charts";
 import { CoachPlanEditor } from "@/components/dp/coach-plan-editor";
 import { apiClient } from "@/lib/api/client";
@@ -352,6 +356,7 @@ export function CoachClients({ openClientId }: { openClientId?: string | undefin
               </div>
             </div>
 
+            <ClientSignedForm clientId={selected.id} />
             <ClientHealth
               key={`health-${selected.id}`}
               clientId={selected.id}

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCheckIns, useReviewCheckIn, type SharedCheckIn } from "@/lib/coaching";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchWaiver } from "@/lib/dp-waivers";
 import { ratingLabel } from "@/lib/ratings";
 import { formatWeight } from "@/lib/units";
 
@@ -76,6 +77,38 @@ export function ClientHealth({ clientId, clientName }: { clientId: string; clien
           <p className="mt-3 text-[11px] text-muted-foreground">
             Updated {new Date(h.updated_at).toLocaleDateString()}
           </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Proof that the client signed. */
+export function ClientSignedForm({ clientId }: { clientId: string }) {
+  const form = useQuery({
+    queryKey: ["coach", "signed-form", clientId],
+    queryFn: () => fetchWaiver(clientId),
+  });
+  return (
+    <section className="rounded-3xl bg-muted p-5">
+      <h3 className="text-lg font-bold">Signed form</h3>
+      {form.isLoading ? (
+        <p className="mt-2 text-muted-foreground">Loading…</p>
+      ) : form.isError ? (
+        <p className="mt-2 text-muted-foreground">It could not load. Refresh to try again.</p>
+      ) : !form.data ? (
+        <p className="mt-2 font-semibold">Not signed yet. Do not train them in person.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-muted-foreground">
+            {form.data.fullName}, {new Date(form.data.signedAt).toLocaleString()}
+          </p>
+          <img
+            src={form.data.signature}
+            alt={`Signature of ${form.data.fullName}`}
+            className="mt-3 h-24 max-w-full rounded-2xl bg-white object-contain p-2"
+          />
+          <p className="mt-2 text-xs text-muted-foreground">Text version {form.data.version}</p>
         </>
       )}
     </section>

@@ -6,7 +6,9 @@ import { LoadingScreen } from "@/components/dp/app-shell";
 import { MAIN_BUTTON, PlainField, SOFT_BUTTON, SplitScreen } from "@/components/dp/plain";
 import { SignaturePad } from "@/components/dp/signature-pad";
 import { WaiverTerms } from "@/components/dp/waiver-terms";
+import { useAuth } from "@/lib/auth-context";
 import { useDP } from "@/lib/dp-store";
+import { signWaiver } from "@/lib/dp-waivers";
 import { firstIssue, isSafeSignature, nameSchema } from "@/lib/dp-validation";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +38,8 @@ function WaiverPage() {
   const [fullName, setFullName] = React.useState("");
   const [signature, setSignature] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const { user } = useAuth();
 
   React.useEffect(() => {
     if (!ready || !authReady) return;
@@ -49,21 +53,26 @@ function WaiverPage() {
 
   const backToSigning = () => navigate({ to: "/waiver", search: {}, replace: true });
 
-  const sign = (e: React.FormEvent) => {
+  const sign = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = nameSchema.safeParse(fullName);
     if (!name.success) {
       setError(firstIssue(name.error, "Enter your full name."));
       return;
     }
-    if (!agreed || !signature || !isSafeSignature(signature)) return;
-    setWaiver({
-      agreed: true,
-      signature,
-      signedAt: new Date().toISOString(),
-      fullName: name.data,
-    });
-    navigate({ to: "/subscribe" });
+    if (!agreed || !signature || !isSafeSignature(signature) || saving) return;
+    if (!user) {
+      setError("Log in again to sign.");
+      return;
+    }
+    setSaving(true);
+    try {
+      setWaiver(await signWaiver(user.id, { fullName: name.data, signature }));
+      navigate({ to: "/subscribe" });
+    } catch {
+      setError("Your form was not saved. Please try again.");
+      setSaving(false);
+    }
   };
 
   return (
@@ -88,7 +97,7 @@ function WaiverPage() {
 
       {/* Stays in the page while the terms are open, so nothing typed is lost. */}
       <form
-        onSubmit={sign}
+        onSubmit={(e) => void sign(e)}
         className={cn("flex flex-1 flex-col lg:justify-center", terms && "hidden")}
       >
         <h1 className="dp-wide text-3xl xl:text-4xl">Sign</h1>
@@ -131,9 +140,9 @@ function WaiverPage() {
           <button
             type="submit"
             className={MAIN_BUTTON}
-            disabled={!agreed || fullName.trim().length < 2 || !signature}
+            disabled={saving || !agreed || fullName.trim().length < 2 || !signature}
           >
-            Sign
+            {saving ? "Saving…" : "Sign"}
           </button>
         </div>
       </form>

@@ -213,6 +213,7 @@ export function useDPGate(
   const { ready, authReady, state } = useDP();
   const navigate = useNavigate();
   const { requireRole, requireFunnel = true } = opts;
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   // authReady: the signed-in session and the account's stored assessment have
   // finished loading. Without it, a returning user on a fresh device is
   // bounced to /auth before hydration completes.
@@ -232,8 +233,14 @@ export function useDPGate(
       const c = state.client;
       // Payment (or the trial) unlocks the app; unpaid clients go to subscribe.
       if (!hasAccess(c.payment)) navigate({ to: "/subscribe" });
+      // Nobody trains before they answer the health questions and sign. Their
+      // own data and settings stay open.
+      else if (pathname !== "/settings" && pathname !== "/privacy") {
+        if (!c.onboarding) navigate({ to: "/onboarding" });
+        else if (!c.waiver) navigate({ to: "/waiver" });
+      }
     }
-  }, [settled, state, navigate, requireRole, requireFunnel]);
+  }, [settled, state, navigate, requireRole, requireFunnel, pathname]);
 
   return { ready: settled, state, allowed: settled && !!state.user };
 }

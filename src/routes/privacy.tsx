@@ -99,8 +99,9 @@ function PrivacyPage() {
                 Your account, health answers, progress, check-ins, check-in photos, notes, bookings
                 and messages are stored in DP's database. If your plan includes coaching, your DP
                 coach can read them, and your health answers once you have agreed to share them.
-                Your waiver, food log and supplement ticks stay in this browser, so clearing site
-                data removes those.
+                Your signed form is saved too, and it is kept as proof even if you erase your data.
+                Your food log and supplement ticks stay in this browser, so clearing site data
+                removes those.
               </p>
             </div>
           </div>

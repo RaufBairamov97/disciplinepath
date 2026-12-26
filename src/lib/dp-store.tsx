@@ -19,6 +19,7 @@ import {
   type Waiver,
 } from "./dp-types";
 import { demoClientState } from "./dp-demo";
+import { fetchWaiver } from "./dp-waivers";
 import { supabase } from "@/integrations/supabase/client";
 import {
   deleteAssessment,
@@ -27,13 +28,7 @@ import {
   saveAssessment,
   writeGuestAssessment,
 } from "./dp-assessments";
-import {
-  clampNumber,
-  isSafeSignature,
-  sanitizeImageList,
-  sanitizeLine,
-  sanitizeText,
-} from "./dp-validation";
+import { clampNumber, sanitizeImageList, sanitizeLine, sanitizeText } from "./dp-validation";
 
 const KEY = "dp_state_v1";
 
@@ -52,7 +47,7 @@ type Ctx = {
   update: (fn: (c: ClientState) => ClientState) => void;
   grantHealthConsent: () => void;
   setOnboarding: (o: Onboarding) => void;
-  setWaiver: (w: Omit<Waiver, "version" | "recordHash">) => void;
+  setWaiver: (w: Waiver) => void;
   setPayment: (p: Payment) => void;
   clearPayment: () => void;
   setMacros: (m: MacroTargets) => void;
@@ -235,21 +230,6 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       const roleNames = ((roleRows ?? []) as { role: string }[]).map((r) => r.role);
       const accountRole: Role =
         roleNames.includes("coach") || roleNames.includes("admin") ? "coach" : "client";
-      if (!active) return;
-      setState((s) => ({
-        ...s,
-        user: {
-          id: u.id,
-          email,
-          name:
-            sanitizeLine((meta["full_name"] as string) || (meta["name"] as string) || "", 80) ||
-            email.split("@")[0] ||
-            "Athlete",
-          role: accountRole,
-          provider: (meta["provider"] as DPUser["provider"]) ?? "password",
-        },
-      }));
-      setRemoteUserId(u.id);
       let stored = await fetchAssessment(u.id);
       if (!stored) {
         // Answers given as a guest are carried into the new account, then cleared.
@@ -260,19 +240,38 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
           stored = guest;
         }
       }
-      if (!active || !stored) return;
-
+      // The saved form counts, not what this device remembers: another person may
+      // have signed here. Without an answer, the device's copy stays for now.
+      const saved = await fetchWaiver(u.id).then(
+        (waiver) => ({ waiver }),
+        () => null,
+      );
+      if (!active) return;
+      setRemoteUserId(u.id);
+      // All at once: the page guards must not see the account without its answers.
       setState((s) => ({
-        ...s,
+        user: {
+          id: u.id,
+          email,
+          name:
+            sanitizeLine((meta["full_name"] as string) || (meta["name"] as string) || "", 80) ||
+            email.split("@")[0] ||
+            "Athlete",
+          role: accountRole,
+          provider: (meta["provider"] as DPUser["provider"]) ?? "password",
+        },
         client: {
           ...s.client,
-          onboarding: stored,
-          healthConsent: s.client.healthConsent ?? {
-            version: HEALTH_CONSENT_VERSION,
-            grantedAt: stored.completedAt,
-            scope: "health-data",
-          },
-          macros: s.client.macros?.overriddenByCoach ? s.client.macros : computeMacros(stored),
+          ...saved,
+          ...(stored && {
+            onboarding: stored,
+            healthConsent: s.client.healthConsent ?? {
+              version: HEALTH_CONSENT_VERSION,
+              grantedAt: stored.completedAt,
+              scope: "health-data" as const,
+            },
+            macros: s.client.macros?.overriddenByCoach ? s.client.macros : computeMacros(stored),
+          }),
         },
       }));
     };
@@ -390,29 +389,13 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
           );
         }),
       setWaiver: (w) =>
-        update((c) => {
-          const fullName = sanitizeLine(w.fullName, 80);
-          const signature = isSafeSignature(w.signature) ? w.signature : "";
-          if (!w.agreed || !fullName || !signature) return c;
-          const signedAt = new Date().toISOString();
-          const record: Waiver = {
-            agreed: true,
-            fullName,
-            signature,
-            signedAt,
-            version: WAIVER_VERSION,
-            recordHash: recordChecksum(
-              `${fullName}|${WAIVER_VERSION}|${signedAt}|${signature.length}`,
-            ),
-          };
-          // Existing signed waivers are immutable — a new signature is never overwritten silently.
-          if (c.waiver) return c;
-          return appendAudit(
-            { ...c, waiver: record },
+        update((c) =>
+          appendAudit(
+            { ...c, waiver: w },
             "waiver-signed",
-            `Waiver ${WAIVER_VERSION} signed by ${fullName} · ${record.recordHash}`,
-          );
-        }),
+            `Waiver ${w.version} signed by ${sanitizeLine(w.fullName, 80)}`,
+          ),
+        ),
       setPayment: (p) =>
         update((c) =>
           appendAudit(

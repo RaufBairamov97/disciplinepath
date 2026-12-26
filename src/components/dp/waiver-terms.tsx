@@ -54,7 +54,8 @@ export function WaiverTerms({ onAgree }: { onAgree: () => void }) {
           nutrition, sleep and check-in commitments.
         </Section>
         <p className="text-sm text-neutral-600">
-          Version {WAIVER_VERSION}. We keep a dated copy of what you sign.
+          Version {WAIVER_VERSION}. We keep a dated copy of what you sign, even if you erase your
+          data.
         </p>
       </div>
 
