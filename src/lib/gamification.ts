@@ -128,7 +128,8 @@ export function nextStreak(
   const last = prev.lastActiveDate;
   const gap = last ? daysBetween(last, today) : Number.POSITIVE_INFINITY;
 
-  if (gap === 0) {
+  // Below 0 when the last day was saved on the server's clock, ahead of the person's.
+  if (gap <= 0) {
     return {
       currentStreak: Math.max(1, prev.currentStreak),
       longestStreak: Math.max(prev.longestStreak, Math.max(1, prev.currentStreak)),

@@ -9,10 +9,17 @@ import { withApi } from "@/lib/api/handler.server";
 import { authenticateToken } from "@/lib/api/auth.server";
 import { bearerToken, userScopedClient } from "@/lib/api/supabase.server";
 import { validateBody } from "@/lib/api/validate";
+import { dayKey, daysBetween } from "@/lib/gamification";
 import { getUserStreak, updateUserStreak } from "@/lib/api/streaks.server";
 
 const activitySchema = z.object({
   activity: z.enum(["workout", "daily-targets"]).default("workout"),
+  // The person's own date: at 9 PM in New York it is already tomorrow for the server.
+  today: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((day) => Math.abs(daysBetween(dayKey(), day)) <= 1, "Not today")
+    .optional(),
 });
 
 export const Route = createFileRoute("/api/v1/users/streak")({
@@ -31,6 +38,7 @@ export const Route = createFileRoute("/api/v1/users/streak")({
         return {
           streak: await updateUserStreak(supabase, user.id, {
             activity: body.activity ?? "workout",
+            ...(body.today && { today: body.today }),
           }),
         };
       }),

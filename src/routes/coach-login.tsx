@@ -1,11 +1,7 @@
 import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { DPMark } from "@/components/dp/motivation";
+import { MAIN_BUTTON, PlainField, SplitScreen } from "@/components/dp/plain";
 import { ForgotPassword } from "@/components/dp/forgot-password";
 import { SignInHelp } from "@/components/dp/signin-help";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,7 +55,7 @@ function CoachLogin() {
     if (!(await isCoach(data.user.id))) {
       await supabase.auth.signOut();
       setBusy(false);
-      setError("This account doesn't have coach access. Clients sign in on the main page.");
+      setError("This account doesn't have coach access. Use the normal login instead.");
       return;
     }
     toast.success("Welcome, coach");
@@ -67,60 +63,51 @@ function CoachLogin() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-sm space-y-5 border border-border bg-card p-6"
-      >
-        <div className="flex items-center gap-2">
-          <DPMark />
-          <span className="dp-display text-sm font-black uppercase tracking-[0.2em]">DP Coach</span>
-        </div>
-        <div>
-          <h1 className="dp-display text-2xl font-black uppercase">Coach portal</h1>
-          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5" /> Coaches and admins only
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="ce">Email</Label>
-          <Input
+    <SplitScreen brandBar>
+      <form onSubmit={submit} className="flex flex-1 flex-col lg:justify-center">
+        <h1 className="dp-wide text-3xl xl:text-4xl">Coach login</h1>
+        <div className="mt-6 space-y-4">
+          <PlainField
             id="ce"
+            label="Email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="cp">Password</Label>
-          <Input
+          <PlainField
             id="cp"
+            label="Password"
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
           />
-          <div className="flex justify-between gap-2">
-            <SignInHelp />
-            <ForgotPassword />
-          </div>
+          {error && (
+            <p role="alert" className="text-sm font-medium">
+              {error}
+            </p>
+          )}
+          <button type="submit" className={MAIN_BUTTON} disabled={busy}>
+            {busy ? "One moment…" : "Log in"}
+          </button>
         </div>
-        {error && (
-          <p role="alert" className="text-xs font-medium">
-            {error}
-          </p>
-        )}
-        <Button type="submit" className="w-full font-bold" disabled={busy}>
-          {busy ? "Signing in…" : "Enter coach portal"}
-        </Button>
-        <Link
-          to="/auth"
-          className="block text-center text-xs text-muted-foreground hover:text-foreground"
-        >
-          Not a coach? Client sign-in
-        </Link>
+        <div className="mt-3 flex justify-between gap-2">
+          <SignInHelp />
+          <ForgotPassword />
+        </div>
+        <p className="mt-6 text-center text-sm text-neutral-600">
+          Not a coach?{" "}
+          <Link
+            to="/auth"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Login
+          </Link>
+        </p>
       </form>
-    </div>
+    </SplitScreen>
   );
 }

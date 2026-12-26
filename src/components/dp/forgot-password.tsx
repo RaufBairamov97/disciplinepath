@@ -42,7 +42,7 @@ export function ForgotPassword() {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="min-h-11 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           Forgot password?
         </button>

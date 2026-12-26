@@ -155,3 +155,42 @@ export function useSendMessage(conversationId: string | null | undefined) {
     },
   });
 }
+
+/** How many messages the signed-in person has not read yet. */
+export function useUnreadMessages(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["messages", "unread", userId],
+    enabled: Boolean(userId),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("read_status", false)
+        .neq("sender_id", userId!);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+}
+
+/** For coaches: how many unread messages each client sent. */
+export function useUnreadByClient(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["messages", "unread", userId, "by-client"],
+    enabled: Boolean(userId),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("messages")
+        .select("sender_id")
+        .eq("read_status", false)
+        .neq("sender_id", userId!)
+        .limit(1000);
+      if (error) throw error;
+      const counts: Record<string, number> = {};
+      for (const { sender_id } of data) counts[sender_id] = (counts[sender_id] ?? 0) + 1;
+      return counts;
+    },
+  });
+}

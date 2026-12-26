@@ -10,14 +10,13 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiClientError } from "@/lib/api/client";
 import {
-  dayKey,
   emptyStreakStats,
   newlyUnlocked,
   nextStreak,
   type BadgeId,
   type StreakStats,
 } from "@/lib/gamification";
-import { useDP } from "@/lib/dp-store";
+import { todayKey, useDP } from "@/lib/dp-store";
 
 const LOCAL_KEY = "dp.streak.local";
 
@@ -46,7 +45,7 @@ function writeLocal(stats: StreakStats) {
 
 function advanceLocal(activity: ActivityKind): { stats: StreakStats; unlockedNow: BadgeId[] } {
   const prev = readLocal();
-  const advanced = nextStreak(prev, dayKey());
+  const advanced = nextStreak(prev, todayKey());
   const totalWorkouts = activity === "workout" ? prev.totalWorkouts + 1 : prev.totalWorkouts;
   const unlockedNow = newlyUnlocked(
     { longestStreak: advanced.longestStreak, totalWorkouts },
@@ -97,7 +96,10 @@ export function useStreak() {
     mutationFn: async (activity: ActivityKind = "workout") => {
       if (!remote) return advanceLocal(activity);
       try {
-        const res = await apiClient.post<StreakEnvelope>("/v1/users/streak", { activity });
+        const res = await apiClient.post<StreakEnvelope>("/v1/users/streak", {
+          activity,
+          today: todayKey(),
+        });
         const streak = res?.data?.streak;
         if (!streak) return advanceLocal(activity);
         return { stats: streak as StreakStats, unlockedNow: streak.unlockedNow ?? [] };

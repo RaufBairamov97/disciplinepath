@@ -1,119 +1,166 @@
 import * as React from "react";
-import { Send } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { DPMark } from "@/components/dp/motivation";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowUp } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { useSendMessage, useThread } from "@/lib/use-messaging";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/lib/i18n";
 
-/**
- * Real-time chat widget shared by the client Coach tab and the coach console.
- * Messages arrive live; sending goes through the API.
- */
-export function ChatPanel({
-  conversationId,
-  title,
-  subtitle,
-  disabled,
-  disabledHint,
-  className,
+const MAX_LENGTH = 4000;
+
+type Bubble = { id: string; text: string; mine: boolean; at: string; read?: boolean };
+
+const isSameDay = (a: string, b: string) =>
+  new Date(a).toDateString() === new Date(b).toDateString();
+
+const dayName = (at: string) =>
+  isSameDay(at, new Date().toISOString())
+    ? "Today"
+    : new Date(at).toLocaleDateString(dateLocale(), {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      });
+
+const time = (at: string) =>
+  new Date(at).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" });
+
+/** How every chat looks. `onSend` gives the text back when it was not sent. */
+export function ChatView({
+  messages,
+  empty,
+  sending = false,
+  onSend,
 }: {
-  conversationId: string | null | undefined;
-  title: string;
-  subtitle?: string;
-  disabled?: boolean;
-  disabledHint?: string;
-  className?: string;
+  messages: Bubble[];
+  /** Said instead of messages while there are none. */
+  empty: string;
+  sending?: boolean;
+  onSend: (text: string) => Promise<unknown>;
 }) {
-  const { user } = useAuth();
-  const thread = useThread(conversationId);
-  const send = useSendMessage(conversationId);
   const [text, setText] = React.useState("");
-  const endRef = React.useRef<HTMLDivElement | null>(null);
-  const messages = thread.data?.messages ?? [];
+  const listRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length]);
 
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     const value = text.trim();
-    if (!value || disabled) return;
+    if (!value || sending) return;
     setText("");
-    send.mutate(value);
+    try {
+      await onSend(value);
+    } catch {
+      setText((now) => now || value);
+      toast.error("It was not sent. Please try again.");
+    }
   };
 
-  return (
-    <div className={cn("flex min-h-[420px] flex-col border border-border bg-card", className)}>
-      <div className="flex items-center gap-3 border-b border-border p-4">
-        <DPMark />
-        <div>
-          <p className="text-sm font-medium">{title}</p>
-          <p className="text-xs text-muted-foreground">
-            {disabled
-              ? (disabledHint ?? "Messaging is off")
-              : (subtitle ?? "Live — replies appear instantly")}
-          </p>
-        </div>
-      </div>
+  const lastMine = messages.filter((m) => m.mine).at(-1);
 
-      <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-        {thread.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading conversation…</p>
-        ) : messages.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No messages yet. Say what's actually getting in the way — a coach can only fix what they
-            know about.
-          </p>
-        ) : (
-          messages.map((m) => {
-            const mine = m.senderId === user?.id;
-            return (
-              <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
-                <div
+  return (
+    <div className="flex h-[calc(100dvh-19rem)] min-h-80 flex-col lg:h-[calc(100dvh-17rem)]">
+      <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto pb-4" aria-live="polite">
+        {messages.length === 0 && <p className="pt-2 text-lg text-muted-foreground">{empty}</p>}
+        {messages.map((m, i) => {
+          const before = messages[i - 1];
+          return (
+            <React.Fragment key={m.id}>
+              {(!before || !isSameDay(before.at, m.at)) && (
+                <p className="py-3 text-center text-sm text-muted-foreground">{dayName(m.at)}</p>
+              )}
+              <div className={cn("flex flex-col", m.mine ? "items-end" : "items-start")}>
+                <p
+                  translate="no"
                   className={cn(
-                    "max-w-[80%] border p-3 text-sm",
-                    mine
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border bg-surface text-foreground",
+                    "max-w-[85%] whitespace-pre-wrap break-words rounded-3xl px-5 py-3",
+                    m.mine ? "bg-black text-white" : "bg-muted",
                   )}
                 >
-                  <p className="whitespace-pre-wrap break-words">{m.text}</p>
-                  <p
-                    className={cn(
-                      "mt-1 text-[10px]",
-                      mine ? "text-background/70" : "text-muted-foreground",
-                    )}
-                  >
-                    {mine ? "You" : "Them"} · {new Date(m.createdAt).toLocaleString()}
-                    {mine && m.readStatus ? " · read" : ""}
-                  </p>
-                </div>
+                  {m.text}
+                </p>
+                <p className="mt-1 px-2 text-xs text-muted-foreground">
+                  {time(m.at)}
+                  {m === lastMine && m.read && ", seen"}
+                </p>
               </div>
-            );
-          })
-        )}
-        <div ref={endRef} />
+            </React.Fragment>
+          );
+        })}
       </div>
-
-      <form onSubmit={onSubmit} className="flex gap-2 border-t border-border p-3">
-        <Input
+      <form
+        className="flex items-end gap-2 border-t border-border pt-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <textarea
+          aria-label="Message"
+          placeholder="Write a message"
+          rows={1}
+          maxLength={MAX_LENGTH}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={disabled ? (disabledHint ?? "Messaging is off") : "Write a message…"}
-          disabled={disabled || !conversationId}
-          aria-label="Message"
+          onKeyDown={(e) => {
+            // Enter sends on a computer. On a phone it makes a new line.
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing &&
+              window.matchMedia("(pointer: fine)").matches
+            ) {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+          className="field-sizing-content max-h-40 min-h-14 min-w-0 flex-1 resize-none rounded-3xl bg-muted px-5 py-4 text-base focus-visible:outline-2 focus-visible:outline-foreground"
         />
-        <Button
+        <button
           type="submit"
-          disabled={disabled || !conversationId || !text.trim() || send.isPending}
-          className="font-bold"
+          aria-label="Send"
+          disabled={!text.trim() || sending}
+          className="flex size-14 shrink-0 items-center justify-center rounded-full bg-black text-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:bg-neutral-200 disabled:text-neutral-500"
         >
-          <Send className="mr-1 h-4 w-4" /> Send
-        </Button>
+          <ArrowUp className="size-6" />
+        </button>
       </form>
     </div>
+  );
+}
+
+/** One conversation between a client and their coach. New messages show by themselves. */
+export function ChatPanel({ conversationId, empty }: { conversationId: string; empty: string }) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const thread = useThread(conversationId);
+  const send = useSendMessage(conversationId);
+
+  // Opening a chat marks it as read, so the counts elsewhere are old.
+  const opened = thread.isSuccess;
+  React.useEffect(() => {
+    if (opened) void queryClient.invalidateQueries({ queryKey: ["messages", "unread"] });
+  }, [opened, queryClient]);
+
+  if (thread.isLoading) return <p className="text-lg text-muted-foreground">Loading…</p>;
+  if (thread.isError) {
+    return <p className="text-lg">The messages could not load. Check your internet and refresh.</p>;
+  }
+  return (
+    <ChatView
+      empty={empty}
+      sending={send.isPending}
+      onSend={(text) => send.mutateAsync(text)}
+      messages={(thread.data?.messages ?? []).map((m) => ({
+        id: m.id,
+        text: m.text,
+        mine: m.senderId === user?.id,
+        at: m.createdAt,
+        read: m.readStatus,
+      }))}
+    />
   );
 }

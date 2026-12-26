@@ -1,249 +1,154 @@
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, Pause, Play, RotateCcw, Timer } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
+import { Check, ChevronDown } from "lucide-react";
 import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
-import { ExerciseDemo, getExerciseDemonstration } from "@/components/dp/exercise-demo";
+import { CouldNotLoad, PhotoCard } from "@/components/dp/home-parts";
+import { Choice, MAIN_BUTTON } from "@/components/dp/plain";
+import { FIRST_PHOTO, photosForWeek } from "@/components/dp/sport-photos";
 import { useDP } from "@/lib/dp-store";
-import { buildPlan, medicalFlags } from "@/lib/dp-workouts";
-import { cn } from "@/lib/utils";
+import { showExercises, type ShownExercise } from "@/lib/exercise-guide";
+import { DAY_NAMES, isDone } from "@/lib/training-week";
+import { useMyWorkouts } from "@/lib/use-coach-plan";
 
 export const Route = createFileRoute("/workouts")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "Your training plan — DP" },
-      {
-        name: "description",
-        content:
-          "Weekly DP sessions adapted to your goal, sport and medical history, with built-in work and rest timers.",
-      },
-      { property: "og:title", content: "Your training plan — DP" },
-      { property: "og:description", content: "Adaptive sessions with work and rest timers." },
+      { title: "Workout — DP" },
+      { name: "description", content: "Your workouts for this week." },
+      { property: "og:title", content: "Workout — DP" },
+      { property: "og:description", content: "Your workouts for this week." },
     ],
   }),
   component: WorkoutsPage,
 });
 
 function WorkoutsPage() {
-  const { ready, allowed } = useDPGate();
-  const { state, update } = useDP();
-  const [openDay, setOpenDay] = React.useState(0);
+  const { ready, allowed } = useDPGate({ requireRole: "client" });
+  const { state } = useDP();
+  const workouts = useMyWorkouts();
+  const [picked, setPicked] = React.useState<string | null>(null);
 
   if (!ready || !allowed) return <LoadingScreen />;
 
   const c = state.client;
-  const plan = buildPlan(c.onboarding);
-  const flags = medicalFlags(c.onboarding);
-  const session = plan[openDay];
+  if (workouts.status === "loading") return <LoadingScreen />;
+  if (workouts.status === "failed") {
+    return (
+      <AppShell>
+        <h1 className="dp-wide text-3xl">Workout</h1>
+        <CouldNotLoad onRetry={workouts.retry} />
+      </AppShell>
+    );
+  }
+  const { plan, next, byCoach } = workouts;
+  const session = plan.find((s) => s.day === (picked ?? next?.session.day)) ?? plan[0];
+  if (!session) {
+    return (
+      <AppShell>
+        <h1 className="dp-wide text-3xl">Workout</h1>
+        <p className="mt-4 text-lg">Your coach gave you this week off.</p>
+      </AppShell>
+    );
+  }
+
+  const [name, kind] = session.title.split(" — ");
+  const exercises = showExercises(session.exercises);
+  const photos = photosForWeek(
+    plan.map((s) => s.title),
+    c.onboarding?.sport,
+  );
+  const done = isDone(c.completedWorkouts, session.day);
+  const isToday = next?.today && next.session.day === session.day;
 
   return (
     <AppShell>
-      <p className="dp-kicker">DP Training</p>
-      <h1 className="dp-display text-3xl font-black uppercase tracking-tight">Your week</h1>
-      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-        Built from your goal ({c.onboarding?.goal}), your sport ({c.onboarding?.sport}) and your
-        medical history. Substitutions are marked wherever your history changes the movement.
-      </p>
-      <div className="mt-4">
-        <Button asChild>
-          <Link to="/session">Start guided session</Link>
-        </Button>
+      <h1 className="dp-wide text-3xl">Workout</h1>
+      <div className="mt-5 flex gap-2" role="group" aria-label="Day">
+        {plan.map((s) => {
+          const dayDone = isDone(c.completedWorkouts, s.day);
+          return (
+            <Choice
+              key={s.day}
+              active={s.day === session.day}
+              className="flex min-w-0 flex-1 items-center justify-center gap-1 px-1 sm:max-w-32"
+              onClick={() => setPicked(s.day)}
+              aria-label={`${DAY_NAMES[s.day]}${dayDone ? ", done" : ""}`}
+            >
+              {s.day}
+              {dayDone && <Check className="size-4 shrink-0" aria-hidden />}
+            </Choice>
+          );
+        })}
       </div>
 
-      {flags.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {flags.map((f) => (
-            <Badge key={f} variant="secondary" className="font-normal">
-              {f}
-            </Badge>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-[0.9fr_1.6fr]">
-        <div className="space-y-2">
-          {plan.map((s, i) => {
-            const done = c.completedWorkouts.includes(s.day);
-            return (
-              <button
-                key={s.day}
-                onClick={() => setOpenDay(i)}
-                className={cn(
-                  "flex w-full items-center justify-between gap-3 border p-4 text-left transition-colors",
-                  i === openDay
-                    ? "border-foreground bg-surface"
-                    : "border-border hover:border-muted-foreground",
-                )}
-              >
-                <div>
-                  <p className="dp-kicker">{s.day}</p>
-                  <p className="dp-display text-sm font-bold uppercase">{s.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {s.minutes} min · {s.focus}
-                  </p>
-                </div>
-                {done && <Check className="h-4 w-4 text-foreground" />}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="space-y-4">
-          <div className="border border-border bg-card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="dp-kicker">{session?.day} session</p>
-                <h2 className="dp-display text-xl font-black uppercase">{session?.title}</h2>
-                <p className="mt-1 text-xs text-muted-foreground">{session?.block}</p>
-              </div>
-              <Button
-                variant={c.completedWorkouts.includes(session?.day ?? "") ? "secondary" : "default"}
-                onClick={() => {
-                  const day = session?.day ?? "";
-                  update((cs) => ({
-                    ...cs,
-                    completedWorkouts: cs.completedWorkouts.includes(day)
-                      ? cs.completedWorkouts.filter((d) => d !== day)
-                      : [...cs.completedWorkouts, day],
-                  }));
-                  toast.success("Session status updated. No zero days.");
-                }}
-              >
-                {c.completedWorkouts.includes(session?.day ?? "") ? "Completed" : "Mark complete"}
-              </Button>
-            </div>
-
-            <ul className="mt-4 grid gap-3">
-              {session?.exercises.map((ex) => (
-                <li
-                  key={ex.name}
-                  className="overflow-hidden border border-border bg-surface sm:grid sm:grid-cols-[minmax(0,11rem)_1fr]"
-                >
-                  <ExerciseDemo name={ex.name} />
-                  <div className="flex min-w-0 flex-col justify-center p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="dp-kicker">Form guide</p>
-                        <p className="mt-1 text-sm font-semibold text-foreground">{ex.name}</p>
-                      </div>
-                      <p className="shrink-0 text-sm font-medium text-foreground">
-                        {ex.sets} × {ex.reps}
-                      </p>
-                    </div>
-                    <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                      {getExerciseDemonstration(ex.name).cue}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Rest {ex.rest}s{ex.tempo ? ` · Tempo ${ex.tempo}` : ""}
-                    </p>
-                    {ex.note && (
-                      <p className="mt-2 border-l-2 border-foreground pl-2 text-xs text-foreground">
-                        {ex.note}
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-4 space-y-2">
-              <p className="dp-kicker">Session notes</p>
-              <Textarea
-                rows={3}
-                value={c.workoutNote}
-                onChange={(e) => update((cs) => ({ ...cs, workoutNote: e.target.value }))}
-                placeholder="Loads used, how it felt, anything your coach should see."
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TimerCard mode="work" label="Work timer" seconds={60} />
-            <TimerCard mode="rest" label="Rest timer" seconds={session?.exercises[0]?.rest ?? 90} />
-          </div>
+      <div className="mt-4 grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
+        <PhotoCard
+          photo={photos[plan.indexOf(session)] ?? FIRST_PHOTO}
+          small={done ? "Done this week" : isToday ? "Today" : (DAY_NAMES[session.day] ?? "")}
+          title={name ?? session.title}
+          detail={[kind, `about ${session.minutes} min`, `${exercises.length} exercises`]
+            .filter(Boolean)
+            .join(", ")}
+          button={done ? "Do it again" : "Start"}
+          link={{ to: "/session", search: { day: session.day } }}
+        />
+        <div>
+          <ul>
+            {exercises.map((ex, i) => (
+              <ExerciseRow key={`${session.day}-${i}`} number={i + 1} exercise={ex} />
+            ))}
+          </ul>
+          <p className="mt-4 text-muted-foreground">
+            {byCoach ? "Changed by your coach for you." : session.block}
+          </p>
+          <Link
+            to="/session"
+            search={{ day: session.day }}
+            className={`${MAIN_BUTTON} mt-6 lg:hidden`}
+          >
+            {done ? "Do it again" : "Start"}
+          </Link>
         </div>
       </div>
     </AppShell>
   );
 }
 
-function TimerCard({
-  mode,
-  label,
-  seconds,
-}: {
-  mode: "work" | "rest";
-  label: string;
-  seconds: number;
-}) {
-  const [total, setTotal] = React.useState(seconds);
-  const [left, setLeft] = React.useState(seconds);
-  const [running, setRunning] = React.useState(false);
-
-  React.useEffect(() => {
-    setTotal(seconds);
-    setLeft(seconds);
-  }, [seconds]);
-
-  React.useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => {
-      setLeft((l) => {
-        if (l <= 1) {
-          setRunning(false);
-          toast.message(
-            mode === "rest" ? "Rest done. Back under the bar." : "Time. Log it and move.",
-          );
-          return 0;
-        }
-        return l - 1;
-      });
-    }, 1000);
-    return () => clearInterval(t);
-  }, [running, mode]);
-
-  const mm = String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = String(left % 60).padStart(2, "0");
-
+function ExerciseRow({ number, exercise }: { number: number; exercise: ShownExercise }) {
   return (
-    <div className="border border-border bg-card p-5">
-      <p className="dp-kicker">{label}</p>
-      <p className="dp-display mt-3 text-5xl font-black tabular-nums">
-        {mm}:{ss}
-      </p>
-      <Progress value={((total - left) / Math.max(1, total)) * 100} className="mt-3 h-1.5" />
-      <div className="mt-2 flex gap-2">
-        <Button size="sm" onClick={() => setRunning((r) => !r)}>
-          {running ? <Pause className="mr-1 h-4 w-4" /> : <Play className="mr-1 h-4 w-4" />}
-          {running ? "Pause" : "Start"}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setRunning(false);
-            setLeft(total);
-          }}
-        >
-          <RotateCcw className="mr-1 h-4 w-4" /> Reset
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            const next = total + 30;
-            setTotal(next);
-            setLeft(next);
-          }}
-        >
-          <Timer className="mr-1 h-4 w-4" /> +30s
-        </Button>
-      </div>
-    </div>
+    <li className="border-b border-border">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-4 py-3 focus-visible:outline-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+          {exercise.photo ? (
+            <img
+              src={exercise.photo}
+              alt=""
+              className="h-18 w-24 shrink-0 rounded-2xl bg-black object-cover"
+            />
+          ) : (
+            <span className="dp-wide flex h-18 w-24 shrink-0 items-center justify-center rounded-2xl bg-black text-2xl text-gold">
+              {number}
+            </span>
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-bold leading-tight">{exercise.name}</span>
+            <span className="mt-0.5 block text-muted-foreground">{exercise.amount}</span>
+          </span>
+          <ChevronDown
+            className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <div className="space-y-1 pb-4">
+          <p>{exercise.tip}</p>
+          {exercise.insteadOf && <p className="font-semibold">Instead of {exercise.insteadOf}</p>}
+          {exercise.note && <p>{exercise.note}</p>}
+          {exercise.rest > 0 && (
+            <p className="text-muted-foreground">Rest {exercise.rest} seconds between sets.</p>
+          )}
+        </div>
+      </details>
+    </li>
   );
 }

@@ -1,73 +1,94 @@
-/**
- * Browser-side push registration (Firebase Cloud Messaging).
- *
- * Must be called from a click handler on a top-level page: browsers ignore
- * permission requests without a user gesture, and reject them outright inside
- * the preview iframe. Every non-success case is reported as a status so the UI
- * can explain what to do instead of throwing.
- */
+/** Phone notifications in the browser: turn them on, off, and keep them working. */
 import { apiClient } from "@/lib/api/client";
+import { getLang } from "@/lib/i18n";
+import { deviceSchema } from "@/lib/push-devices";
 
-const appId = import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_APP_ID"] as
-  string | undefined;
-const vapidKey = import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_VAPID_KEY"] as
-  string | undefined;
+const PATH = "/v1/users/push-token";
+const SEEN_KEY = "dp_push_seen";
 
-const firebaseConfig = {
-  apiKey: import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_WEB_API_KEY"] as
-    string | undefined,
-  projectId: import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_PROJECT_ID"] as
-    string | undefined,
-  appId,
-  messagingSenderId: appId?.split(":")[1] ?? "",
-};
+export type PushState =
+  | "off"
+  | "on"
+  /** The person said no before. Only they can change that, in the browser. */
+  | "blocked"
+  /** On iPhone this only works once the app is on the home screen. */
+  | "add-to-home-screen"
+  | "unsupported";
 
-export type PushStatus =
-  "registered" | "not-configured" | "unsupported" | "open-in-new-tab" | "denied" | "error";
+const isIphone = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.userAgent.includes("Mac") && navigator.maxTouchPoints > 1);
 
-export type PushOutcome = { status: PushStatus; token?: string };
+const findDevice = async () =>
+  (await (await navigator.serviceWorker.getRegistration("/"))?.pushManager.getSubscription()) ??
+  null;
 
-export function pushIsConfigured(): boolean {
-  return Boolean(
-    firebaseConfig.apiKey &&
-    firebaseConfig.projectId &&
-    appId &&
-    vapidKey &&
-    firebaseConfig.messagingSenderId,
-  );
+export async function pushState(): Promise<PushState> {
+  if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window))
+    return isIphone() ? "add-to-home-screen" : "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  return Notification.permission === "granted" && (await findDevice()) ? "on" : "off";
 }
 
-export async function enablePush(): Promise<PushOutcome> {
-  if (!pushIsConfigured()) return { status: "not-configured" };
-  if (
-    typeof window === "undefined" ||
-    !("Notification" in window) ||
-    !("serviceWorker" in navigator)
-  ) {
-    return { status: "unsupported" };
-  }
-  if (window.top !== window.self) return { status: "open-in-new-tab" };
+/** The worker speaks the language that is in its address. */
+async function worker() {
+  await navigator.serviceWorker.register(`/push-sw.js?lang=${getLang().toLowerCase()}`);
+  return navigator.serviceWorker.ready;
+}
 
+const toBytes = (key: string) =>
+  Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+const today = () => new Date().toDateString();
+const remember = (value: string | null) => {
   try {
-    const { initializeApp } = await import("firebase/app");
-    const { getMessaging, getToken, isSupported } = await import("firebase/messaging");
-    if (!(await isSupported())) return { status: "unsupported" };
-
-    const permission =
-      Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-    if (permission !== "granted") return { status: "denied" };
-
-    const query = new URLSearchParams(firebaseConfig as Record<string, string>).toString();
-    const serviceWorkerRegistration = await navigator.serviceWorker.register(
-      `/firebase-messaging-sw.js?${query}`,
-    );
-    const messaging = getMessaging(initializeApp(firebaseConfig as Record<string, string>));
-    const token = await getToken(messaging, { vapidKey: vapidKey!, serviceWorkerRegistration });
-    if (!token) return { status: "denied" };
-
-    await apiClient.post("/v1/users/push-token", { token, platform: "web" });
-    return { status: "registered", token };
+    if (value) localStorage.setItem(SEEN_KEY, value);
+    else localStorage.removeItem(SEEN_KEY);
   } catch {
-    return { status: "error" };
+    /* It is saved again next time. */
   }
+};
+
+async function signUpDevice() {
+  const [{ pushManager }, answer] = await Promise.all([
+    worker(),
+    apiClient.get<{ data: { publicKey: string } }>(PATH),
+  ]);
+  const key = toBytes(answer.data.publicKey);
+  let device = await pushManager.getSubscription();
+  const usedKey = device?.options.applicationServerKey;
+  if (device && (!usedKey || new Uint8Array(usedKey).join() !== key.join())) {
+    await device.unsubscribe();
+    device = null;
+  }
+  device ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await apiClient.post(PATH, deviceSchema.parse(device.toJSON()));
+  remember(today());
+}
+
+/** Call it from a tap: browsers ignore the question otherwise. */
+export async function turnOnPush(): Promise<PushState> {
+  if ((await Notification.requestPermission()) !== "granted")
+    return Notification.permission === "denied" ? "blocked" : "off";
+  // Someone else may have used this phone, so it always starts as a new device.
+  await (await findDevice())?.unsubscribe();
+  await signUpDevice();
+  return "on";
+}
+
+export async function turnOffPush(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return;
+  const device = await findDevice();
+  remember(null);
+  if (!device) return;
+  // Once the browser drops the device nothing arrives, even if we can't be reached.
+  const told = apiClient.delete(PATH, { body: deviceSchema.parse(device.toJSON()) });
+  await Promise.allSettled([told, device.unsubscribe()]);
+}
+
+/** Tells the server, once a day, that this person still uses the app here. */
+export async function keepPush(): Promise<void> {
+  if ((await pushState()) !== "on") return;
+  await worker();
+  if (localStorage.getItem(SEEN_KEY) !== today()) await signUpDevice();
 }

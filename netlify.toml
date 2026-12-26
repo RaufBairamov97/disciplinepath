@@ -1,0 +1,11 @@
+# Only Netlify reads this file. Lovable keeps building the app its own way.
+[build]
+  command = "bun run build"
+  publish = "dist"
+
+[build.environment]
+  NITRO_PRESET = "netlify"
+  # Google and Apple login go straight to Supabase instead of through Lovable.
+  VITE_OWN_SERVICES = "true"
+  # These end up in the browser on purpose. Everything else still fails the build if it leaks.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY,VITE_SUPABASE_PROJECT_ID,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,NITRO_PRESET"

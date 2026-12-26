@@ -1,7 +1,6 @@
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
-import { DPMark } from "@/components/dp/motivation";
+import { MAIN_BUTTON, SplitScreen } from "@/components/dp/plain";
 import { LoadingScreen } from "@/components/dp/app-shell";
 import { computeMacros, useDP } from "@/lib/dp-store";
 import { buildPlan, medicalFlags } from "@/lib/dp-workouts";
@@ -48,97 +47,52 @@ function SummaryPage() {
   const flags = medicalFlags(onboarding);
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-4xl items-center px-4 py-4">
-          <div className="flex items-center gap-2">
-            <DPMark />
-            <span className="dp-display text-sm font-black uppercase tracking-[0.28em]">DP</span>
-          </div>
-        </div>
-      </header>
+    <SplitScreen brandBar>
+      <h1 className="dp-wide text-3xl xl:text-4xl">Your plan is ready</h1>
 
-      <main className="mx-auto max-w-4xl px-4 py-10">
-        <p className="dp-kicker">Program summary</p>
-        <h1 className="dp-display mt-3 text-3xl font-black uppercase tracking-tight">
-          What to expect
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-          Built from your assessment: daily calorie and macro targets from your own metrics, a
-          progressive training week around your goal, sport and injury history, and weekly check-ins
-          with direct coach feedback.
-        </p>
-
-        <section className="mt-8 border border-border bg-card">
-          <div className="border-b border-border p-4">
-            <p className="dp-kicker">Daily targets</p>
+      <h2 className="mt-8 font-semibold">Every day</h2>
+      <dl className="mt-3 grid grid-cols-2 gap-2">
+        {[
+          { name: "Calories", value: macros.kcal },
+          { name: "Protein", value: `${macros.protein}g` },
+          { name: "Carbs", value: `${macros.carbs}g` },
+          { name: "Fat", value: `${macros.fat}g` },
+        ].map((target) => (
+          <div key={target.name} className="flex flex-col-reverse rounded-2xl bg-neutral-100 p-4">
+            <dt className="text-neutral-600">{target.name}</dt>
+            <dd className="dp-wide text-3xl">{target.value}</dd>
           </div>
-          <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
-            {[
-              { k: "Calories", v: macros.kcal },
-              { k: "Protein", v: `${macros.protein}g` },
-              { k: "Carbs", v: `${macros.carbs}g` },
-              { k: "Fat", v: `${macros.fat}g` },
-            ].map((m) => (
-              <div key={m.k} className="bg-card p-4">
-                <p className="dp-kicker">{m.k}</p>
-                <p className="dp-display mt-1 text-2xl font-black">{m.v}</p>
-              </div>
+        ))}
+      </dl>
+
+      <h2 className="mt-8 font-semibold">Every week</h2>
+      <ul className="mt-3 flex gap-2">
+        {plan.map((session) => (
+          <li
+            key={session.day}
+            className="dp-wide flex h-14 flex-1 items-center justify-center rounded-2xl bg-black text-gold"
+          >
+            {session.day}
+          </li>
+        ))}
+      </ul>
+
+      {flags.length > 0 && (
+        <>
+          <h2 className="mt-8 font-semibold">We keep in mind</h2>
+          <ul className="mt-2 space-y-1 text-neutral-600">
+            {flags.map((flag) => (
+              <li key={flag}>{flag}</li>
             ))}
-          </div>
-        </section>
+          </ul>
+        </>
+      )}
 
-        <section className="mt-6 border border-border bg-card">
-          <div className="border-b border-border p-4">
-            <p className="dp-kicker">Your training week</p>
-          </div>
-          <div className="relative">
-            <div
-              aria-hidden
-              className="grid select-none gap-px bg-border blur-[6px] sm:grid-cols-2"
-            >
-              {plan.slice(0, 4).map((s) => (
-                <div key={s.day} className="bg-card p-4">
-                  <p className="dp-kicker">
-                    {s.day} · {s.block}
-                  </p>
-                  <p className="dp-display mt-1 text-base font-bold uppercase">{s.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {s.focus} · {s.minutes} min
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-background/40 p-4 text-center">
-              <p className="dp-display text-sm font-black uppercase tracking-[0.2em]">
-                Split locked
-              </p>
-              <p className="max-w-sm text-xs text-muted-foreground">
-                Your {plan.length}-day progressive split is built and waiting. Sign the waiver and
-                set up your account to unlock every session.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {flags.length > 0 && (
-          <section className="mt-6 border border-border bg-card p-4">
-            <p className="dp-kicker">Adaptations we'll apply</p>
-            <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-              {flags.map((f) => (
-                <li key={f}>— {f}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <Button
-          className="mt-8 h-11 w-full font-bold sm:w-auto sm:px-10"
-          onClick={() => navigate({ to: "/waiver" })}
-        >
-          Continue to waiver
-        </Button>
-      </main>
-    </div>
+      <div className="mt-auto pt-8 lg:mt-0">
+        <button type="button" className={MAIN_BUTTON} onClick={() => navigate({ to: "/waiver" })}>
+          Next
+        </button>
+      </div>
+    </SplitScreen>
   );
 }

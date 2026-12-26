@@ -6,16 +6,15 @@ import { authenticateToken } from "@/lib/api/auth.server";
 import { withApi } from "@/lib/api/handler.server";
 import {
   conversationPayload,
-  defaultCoachId,
+  coachOf,
   isCoach,
   type ConversationRow,
 } from "@/lib/api/messaging.server";
-import { bearerToken, serviceClient, userScopedClient } from "@/lib/api/supabase.server";
+import { bearerToken, userScopedClient } from "@/lib/api/supabase.server";
 import { validateBody } from "@/lib/api/validate";
 
 const ensureSchema = z.object({
-  /** The other participant. Omit to open/create the thread with the default coach. */
-  coachId: z.string().uuid().optional(),
+  /** Coaches say which client. Clients always get their own coach. */
   clientId: z.string().uuid().optional(),
 });
 
@@ -47,13 +46,13 @@ export const Route = createFileRoute("/api/v1/messages/conversations")({
         const client = userScopedClient(bearerToken(request));
 
         const callerIsCoach = await isCoach(client, user.id);
-        const coachId = callerIsCoach
-          ? user.id
-          : (body.coachId ?? (await defaultCoachId(serviceClient())));
+        const coachId = callerIsCoach ? user.id : await coachOf(client, user.id);
         const clientId = callerIsCoach ? body.clientId : user.id;
 
         if (!coachId || !clientId) {
-          throw AppError.badRequest(callerIsCoach ? "clientId is required" : "coachId is required");
+          throw AppError.badRequest(
+            callerIsCoach ? "clientId is required" : "You have no coach yet",
+          );
         }
 
         const existing = await client

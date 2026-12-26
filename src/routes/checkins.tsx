@@ -1,17 +1,26 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Camera, X } from "lucide-react";
+import { Camera, PenLine, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
 
+import { CoachNotesCard } from "@/components/dp/coach-notes-card";
+import { CoachingLocked, SampleRows } from "@/components/dp/coaching-locked";
+import {
+  ChoiceRow,
+  MAIN_BUTTON,
+  PLAIN_TEXTAREA,
+  SOFT_BUTTON,
+  Stepper,
+} from "@/components/dp/plain";
+import { useAuth } from "@/lib/auth-context";
+import { useCheckIns, useCoachingAccess, useSendCheckIn } from "@/lib/coaching";
 import { useDP, todayKey, uid } from "@/lib/dp-store";
 import { checkInInputSchema, firstIssue, isSafeImageDataUrl } from "@/lib/dp-validation";
+import { RATINGS, ratingLabel } from "@/lib/ratings";
+import { formatWeight, kgToLb, lbToKg } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 const WeightChart = React.lazy(() => import("@/components/dp/weight-chart"));
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -24,7 +33,7 @@ export const Route = createFileRoute("/checkins")({
       {
         name: "description",
         content:
-          "Submit weight, progress photos and 1-10 ratings for energy, hunger and recovery, then watch the trend.",
+          "Send your weight, energy, hunger and recovery, and get an answer from your coach.",
       },
       { property: "og:title", content: "Weekly check-ins — DP" },
       {
@@ -39,20 +48,47 @@ export const Route = createFileRoute("/checkins")({
 function CheckInsPage() {
   const { ready, allowed } = useDPGate();
   const { state, addCheckIn } = useDP();
+  // The demo has no account, so its check-ins stay on the device.
+  const { isAuthenticated, user } = useAuth();
+  const userId = isAuthenticated ? user?.id : null;
+  const access = useCoachingAccess();
+  const shared = useCheckIns(userId);
+  const sendCheckIn = useSendCheckIn(userId);
 
   const [weight, setWeight] = React.useState("");
-  const [energy, setEnergy] = React.useState([7]);
-  const [hunger, setHunger] = React.useState([5]);
-  const [recovery, setRecovery] = React.useState([7]);
+  const [energy, setEnergy] = React.useState<number | null>(null);
+  const [hunger, setHunger] = React.useState<number | null>(null);
+  const [recovery, setRecovery] = React.useState<number | null>(null);
   const [notes, setNotes] = React.useState("");
+  const [noteOpen, setNoteOpen] = React.useState(false);
   const [photos, setPhotos] = React.useState<string[]>([]);
 
   if (!ready || !allowed) return <LoadingScreen />;
 
   const c = state.client;
-  const chart = [...c.checkins]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((ci) => ({ date: ci.date.slice(5), weight: ci.weight }));
+  const sharedIds = new Set((shared.data ?? []).map((ci) => ci.id));
+  const history = [
+    ...(shared.data ?? []).map((ci) => ({
+      ...ci,
+      date: ci.day,
+      reply: ci.coach_reply,
+      photos: ci.photoUrls,
+      status: ci.reviewed_at ? "Reviewed" : "Awaiting review",
+    })),
+    // Anything only on this device: the demo, or check-ins from before they were shared.
+    ...c.checkins
+      .filter((ci) => !sharedIds.has(ci.id))
+      .map((ci) => ({
+        ...ci,
+        reply: "",
+        status: userId ? "On this device only" : ci.reviewed ? "Reviewed" : "Awaiting review",
+      })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const chart = [...history]
+    .reverse()
+    .map((ci) => ({ date: ci.date.slice(5), weight: kgToLb(ci.weight) }));
+  const lastWeight = kgToLb(history[0]?.weight ?? c.onboarding?.weight ?? 75);
+  const locked = Boolean(userId) && access.data === false;
 
   const onFiles = (files: FileList | null) => {
     if (!files) return;
@@ -81,27 +117,45 @@ function CheckInsPage() {
       });
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = checkInInputSchema.safeParse({
-      weight: Number(weight),
-      energy: energy[0] as number,
-      hunger: hunger[0] as number,
-      recovery: recovery[0] as number,
+      weight: lbToKg(Number(weight)),
+      energy: energy ?? 0,
+      hunger: hunger ?? 0,
+      recovery: recovery ?? 0,
       notes,
+      photos,
     });
     if (!parsed.success) {
       toast.error(firstIssue(parsed.error, "Check your check-in values."));
       return;
     }
+    const id = userId ? crypto.randomUUID() : uid();
+    if (userId) {
+      try {
+        await sendCheckIn.mutateAsync({ id, day: todayKey(), ...parsed.data });
+      } catch {
+        toast.error("Your check-in was not sent.", {
+          description: "Nothing was lost. Check your connection and try again.",
+        });
+        return;
+      }
+    }
+    // Keeps the dashboard and progress charts up to date. Shared photos live
+    // with the check-in, not on this device.
     addCheckIn({
-      id: uid(),
+      id,
       date: todayKey(),
       ...parsed.data,
-      photos: photos.filter(isSafeImageDataUrl),
+      photos: userId ? [] : parsed.data.photos,
       reviewed: false,
     });
     setWeight("");
+    setEnergy(null);
+    setHunger(null);
+    setRecovery(null);
+    setNoteOpen(false);
     setNotes("");
     setPhotos([]);
     toast.success("Check-in submitted. Your coach reviews it next.");
@@ -109,109 +163,122 @@ function CheckInsPage() {
 
   return (
     <AppShell>
-      <p className="dp-kicker">DP Check-ins</p>
-      <h1 className="dp-display text-3xl font-black uppercase tracking-tight">Weekly check-in</h1>
+      <h1 className="dp-wide text-3xl">Check-in</h1>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <form onSubmit={submit} className="space-y-5 border border-border bg-card p-5">
-          <div className="space-y-2">
-            <Label htmlFor="weight">Body weight (kg)</Label>
-            <Input
-              id="weight"
-              inputMode="decimal"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))}
-              placeholder="e.g. 82.4"
+      <div className="mt-6 grid gap-4 lg:grid-cols-2 lg:gap-12">
+        {userId && access.isLoading ? (
+          <p className="text-sm text-muted-foreground">Checking your plan…</p>
+        ) : userId && access.isError ? (
+          <p className="text-sm text-muted-foreground">
+            Your plan could not be checked. Refresh the page to try again.
+          </p>
+        ) : locked ? (
+          <CoachingLocked feature="Weekly check-ins">
+            <SampleRows
+              rows={[
+                "168.5 lb · Energy High · Hunger OK · Recovery OK",
+                "Slept badly on Tuesday, legs were heavy but every set got done.",
+                "Coach: Good week. We add one set to your squats from Monday.",
+                "3 progress photos",
+              ]}
             />
-          </div>
-
-          {[
-            {
-              label: "Energy",
-              v: energy,
-              s: setEnergy,
-              hint: "How switched-on did you feel this week?",
-            },
-            {
-              label: "Hunger",
-              v: hunger,
-              s: setHunger,
-              hint: "1 = never hungry, 10 = constantly hungry.",
-            },
-            {
-              label: "Recovery",
-              v: recovery,
-              s: setRecovery,
-              hint: "Soreness, sleep quality, readiness.",
-            },
-          ].map((r) => (
-            <div key={r.label} className="space-y-2">
-              <div className="flex items-baseline justify-between">
-                <Label>{r.label}</Label>
-                <span className="dp-display text-lg font-black">{r.v[0]}/10</span>
-              </div>
-              <Slider min={1} max={10} step={1} value={r.v} onValueChange={r.s} />
-              <p className="text-xs text-muted-foreground">{r.hint}</p>
-            </div>
-          ))}
-
-          <div className="space-y-2">
-            <Label htmlFor="photos">Progress photos (up to 3)</Label>
-            <div className="flex items-center gap-3">
-              <Button asChild variant="outline" size="sm">
-                <label htmlFor="photos" className="cursor-pointer">
-                  <Camera className="mr-1 h-4 w-4" /> Add photos
-                </label>
-              </Button>
-              <input
-                id="photos"
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={(e) => onFiles(e.target.files)}
+          </CoachingLocked>
+        ) : (
+          <form onSubmit={(e) => void submit(e)} className="space-y-6">
+            <Stepper
+              id="weight"
+              label="Weight"
+              unit="lb"
+              value={weight}
+              onChange={setWeight}
+              start={lastWeight}
+              step={0.5}
+            />
+            {(
+              [
+                ["Energy", energy, setEnergy],
+                ["Hunger", hunger, setHunger],
+                ["Recovery", recovery, setRecovery],
+              ] as const
+            ).map(([label, value, set]) => (
+              <ChoiceRow
+                key={label}
+                label={label}
+                options={RATINGS.map((r) => ({ value: r.score, label: r.label }))}
+                value={value}
+                onPick={set}
               />
-              <span className="text-xs text-muted-foreground">
-                Stored on your device only in this demo.
-              </span>
+            ))}
+
+            <div className="grid grid-cols-2 gap-3">
+              <label
+                htmlFor="photos"
+                className={cn(SOFT_BUTTON, "cursor-pointer gap-2 focus-within:outline-2")}
+              >
+                <Camera className="size-5" aria-hidden /> Photo
+                <input
+                  id="photos"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={(e) => onFiles(e.target.files)}
+                />
+              </label>
+              <button
+                type="button"
+                className={cn(SOFT_BUTTON, "gap-2")}
+                aria-expanded={noteOpen}
+                onClick={() => setNoteOpen((open) => !open)}
+              >
+                <PenLine className="size-5" aria-hidden /> Note
+              </button>
             </div>
             {photos.length > 0 && (
-              <div className="mt-2 flex gap-2">
+              <div className="flex gap-3">
                 {photos.map((p, i) => (
-                  <div key={i} className="relative">
+                  <div key={p} className="relative">
                     <img
                       src={p}
                       alt={`Progress photo ${i + 1}`}
-                      className="h-24 w-20 border border-border object-cover"
+                      className="h-28 w-24 rounded-2xl object-cover"
                     />
                     <button
                       type="button"
-                      aria-label="Remove photo"
+                      aria-label={`Remove photo ${i + 1}`}
                       onClick={() => setPhotos((prev) => prev.filter((_, idx) => idx !== i))}
-                      className="absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center border border-border bg-background"
+                      className="absolute -right-3 -top-3 flex size-11 items-center justify-center"
                     >
-                      <X className="h-3 w-3" />
+                      <span className="flex size-7 items-center justify-center rounded-full bg-black text-gold">
+                        <X className="size-4" />
+                      </span>
                     </button>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+            {noteOpen && (
+              <textarea
+                id="notes"
+                rows={3}
+                maxLength={1000}
+                aria-label="Note for your coach"
+                placeholder="Anything your coach should know?"
+                className={PLAIN_TEXTAREA}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            )}
 
-          <div className="space-y-2">
-            <Label htmlFor="notes">Notes for your coach</Label>
-            <Textarea
-              id="notes"
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-
-          <Button type="submit" className="h-11 w-full font-bold" disabled={!weight}>
-            Submit check-in
-          </Button>
-        </form>
+            <button
+              type="submit"
+              className={MAIN_BUTTON}
+              disabled={!weight || !energy || !hunger || !recovery || sendCheckIn.isPending}
+            >
+              {sendCheckIn.isPending ? "Sending…" : "Send"}
+            </button>
+          </form>
+        )}
 
         <div className="space-y-4">
           <div className="border border-border bg-card p-5">
@@ -236,12 +303,18 @@ function CheckInsPage() {
               </div>
             )}
           </div>
+          {userId && access.data && <CoachNotesCard userId={userId} />}
         </div>
       </div>
 
       <section className="mt-8">
         <p className="dp-kicker">History</p>
-        {c.checkins.length === 0 ? (
+        {shared.isError && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Your sent check-ins could not load. Refresh the page to try again.
+          </p>
+        )}
+        {history.length === 0 ? (
           <div className="mt-3">
             <EmptyState
               title="No check-ins yet"
@@ -250,12 +323,12 @@ function CheckInsPage() {
           </div>
         ) : (
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {c.checkins.map((ci) => (
+            {history.map((ci) => (
               <li key={ci.id} className="border border-border bg-card p-4">
                 <div className="flex items-center justify-between">
-                  <p className="dp-display text-lg font-black">{ci.weight} kg</p>
-                  <Badge variant={ci.reviewed ? "secondary" : "outline"}>
-                    {ci.reviewed ? "Reviewed" : "Awaiting review"}
+                  <p className="dp-display text-lg font-black">{formatWeight(ci.weight)}</p>
+                  <Badge variant={ci.status === "Reviewed" ? "secondary" : "outline"}>
+                    {ci.status}
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">{ci.date}</p>
@@ -263,11 +336,33 @@ function CheckInsPage() {
                   {(["energy", "hunger", "recovery"] as const).map((k) => (
                     <div key={k} className="border border-border p-2">
                       <p className="dp-kicker">{k}</p>
-                      <p className="dp-display text-base font-black">{ci[k]}/10</p>
+                      <p className="dp-display text-base font-black">{ratingLabel(ci[k])}</p>
                     </div>
                   ))}
                 </div>
-                {ci.notes && <p className="mt-3 text-xs text-muted-foreground">{ci.notes}</p>}
+                {ci.notes && (
+                  <p translate="no" className="mt-3 text-xs text-muted-foreground">
+                    {ci.notes}
+                  </p>
+                )}
+                {ci.photos.length > 0 && (
+                  <div className="mt-3 flex gap-2">
+                    {ci.photos.map((src, i) => (
+                      <img
+                        key={src}
+                        src={src}
+                        alt={`Progress photo ${i + 1} from ${ci.date}`}
+                        className="h-24 w-20 border border-border object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+                {ci.reply && (
+                  <p className="mt-3 whitespace-pre-line border-l-2 border-foreground pl-3 text-sm">
+                    <span className="dp-kicker block">Coach</span>
+                    <span translate="no">{ci.reply}</span>
+                  </p>
+                )}
               </li>
             ))}
           </ul>

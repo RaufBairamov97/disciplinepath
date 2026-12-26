@@ -1,17 +1,19 @@
 import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DPMark } from "@/components/dp/motivation";
+import { MAIN_BUTTON, PlainField, SOFT_BUTTON, SplitScreen } from "@/components/dp/plain";
 import { ForgotPassword } from "@/components/dp/forgot-password";
 import { SignInHelp } from "@/components/dp/signin-help";
 import { useDP } from "@/lib/dp-store";
 import { hasAccess } from "@/lib/dp-access";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
+import { ON_LOVABLE } from "@/lib/host";
+import {
+  socialLogin,
+  socialLoginFailed,
+  useSocialLogins,
+  type SocialProvider,
+} from "@/lib/social-login";
 import { emailSchema, firstIssue, nameSchema, passwordSchema } from "@/lib/dp-validation";
 
 export const Route = createFileRoute("/auth")({
@@ -28,8 +30,10 @@ export const Route = createFileRoute("/auth")({
       { property: "og:description", content: "Access your DP coaching account." },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { redirect?: "demo" } =>
-    search["redirect"] === "demo" ? { redirect: "demo" } : {},
+  validateSearch: (search: Record<string, unknown>): { redirect?: "demo" | "start" } => {
+    const redirect = search["redirect"];
+    return redirect === "demo" || redirect === "start" ? { redirect } : {};
+  },
   component: AuthPage,
 });
 
@@ -37,10 +41,12 @@ function AuthPage() {
   const { state, ready, authReady } = useDP();
   const navigate = useNavigate();
   const { redirect } = Route.useSearch();
+  const socialLogins = useSocialLogins();
   const toResults = redirect === "demo";
-  const returnUrl = () => `${window.location.origin}/auth${toResults ? "?redirect=demo" : ""}`;
+  const returnUrl = () =>
+    `${window.location.origin}/auth${redirect ? `?redirect=${redirect}` : ""}`;
   const [busy, setBusy] = React.useState<string | null>(null);
-  const [tab, setTab] = React.useState<"login" | "signup">(toResults ? "signup" : "login");
+  const [tab, setTab] = React.useState<"login" | "signup">(redirect ? "signup" : "login");
   const [signedUpEmail, setSignedUpEmail] = React.useState<string | null>(null);
 
   // Fresh accounts go straight to the subscription/payment step; anyone who has
@@ -56,6 +62,11 @@ function AuthPage() {
     if (state.user.role === "coach") navigate({ to: "/coach" });
     else navigate({ to: toResults ? "/demo" : nextStep() });
   }, [ready, authReady, state.user, navigate, nextStep, toResults]);
+
+  // Read before Supabase clears the address.
+  React.useEffect(() => {
+    if (socialLoginFailed()) toast.error("Sign-in failed", { description: "Please try again." });
+  }, []);
 
   // Real accounts: credentials go to the backend auth service. Coach access is
   // never inferred from the email address.
@@ -93,11 +104,13 @@ function AuthPage() {
     setTab("login");
   };
 
-  const social = async (provider: "google" | "apple") => {
+  const social = async (provider: SocialProvider) => {
     setBusy(provider);
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: toResults ? returnUrl() : window.location.origin,
-    });
+    const result = await socialLogin(
+      provider,
+      // This page sends each person on to the right place.
+      redirect || !ON_LOVABLE ? returnUrl() : window.location.origin,
+    );
     if (result.error) {
       setBusy(null);
       toast.error("Sign-in failed", { description: String(result.error) });
@@ -107,77 +120,98 @@ function AuthPage() {
     setBusy(null);
   };
 
+  const joining = tab === "signup";
+
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center justify-center px-4 py-4">
-          <Link to="/" className="flex items-center gap-2">
-            <DPMark />
-            <span className="dp-display text-sm font-black uppercase tracking-[0.28em]">DP</span>
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-xl px-4 py-10 sm:py-14">
-        <h1 className="dp-display text-center text-3xl font-black uppercase leading-[0.95] tracking-tighter sm:text-4xl lg:text-5xl">
-          Show up, sign in, get to work.
+    <SplitScreen brandBar>
+      <div className="flex flex-1 flex-col lg:justify-center">
+        <h1 className="dp-wide text-3xl xl:text-4xl">
+          {joining ? "Create your account" : "Login"}
         </h1>
-        <p className="mx-auto mt-4 max-w-md text-center text-sm text-muted-foreground sm:text-base">
-          Your personal protocol for training, nutrition, and accountability. Built for results.
-        </p>
 
-        <div className="mt-8 border border-border bg-card">
-          <Tabs value={tab} onValueChange={(v) => setTab(v === "signup" ? "signup" : "login")}>
-            <TabsList className="grid w-full grid-cols-2 rounded-none border-b border-border bg-surface/60 p-0">
-              <TabsTrigger value="login" className="rounded-none py-3">
-                Log in
-              </TabsTrigger>
-              <TabsTrigger value="signup" className="rounded-none py-3">
-                Sign up
-              </TabsTrigger>
-            </TabsList>
+        {!joining && signedUpEmail && (
+          <p role="status" className="mt-4 rounded-2xl bg-neutral-100 p-4 text-sm">
+            We sent a link to <b className="break-words">{signedUpEmail}</b>. Open it on this
+            device, then log in.
+          </p>
+        )}
 
-            <TabsContent value="login" className="m-0 p-6">
-              {signedUpEmail && (
-                <div className="mb-4 border border-border bg-surface/60 p-4">
-                  <p className="text-sm font-bold uppercase tracking-wide">Account created</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    We sent a confirmation link to{" "}
-                    <span className="font-medium text-foreground">{signedUpEmail}</span>. Open it on
-                    this device, then log in below.
-                  </p>
-                </div>
-              )}
-              <CredForm
-                cta="Log in"
-                busy={busy === "password"}
-                defaultEmail={signedUpEmail ?? undefined}
-                onSubmit={(email, password) => void login(email, password)}
-              />
-              <div className="mt-2 flex justify-between gap-2">
-                <SignInHelp />
-                <ForgotPassword />
-              </div>
-              <SocialBlock busy={busy} onPick={social} />
-            </TabsContent>
-
-            <TabsContent value="signup" className="m-0 p-6">
-              <CredForm
-                cta="Create account"
-                withName
-                busy={busy === "password"}
-                onSubmit={(email, password, name) => void register(email, password, name)}
-              />
-              <SocialBlock busy={busy} onPick={social} />
-            </TabsContent>
-          </Tabs>
+        <div className="mt-6">
+          {joining ? (
+            <CredForm
+              key="signup"
+              cta="Create account"
+              withName
+              busy={busy === "password"}
+              onSubmit={(email, password, name) => void register(email, password, name)}
+            />
+          ) : (
+            <CredForm
+              key="login"
+              cta="Log in"
+              busy={busy === "password"}
+              defaultEmail={signedUpEmail ?? undefined}
+              onSubmit={(email, password) => void login(email, password)}
+            />
+          )}
+          {!joining && (
+            <div className="mt-3 flex justify-between gap-2">
+              <SignInHelp />
+              <ForgotPassword />
+            </div>
+          )}
         </div>
 
-        <Button asChild size="lg" className="dp-btn-pulse mt-6 h-12 w-full text-base font-bold">
-          <Link to="/demo">Try Demo Access</Link>
-        </Button>
-      </main>
-    </div>
+        {socialLogins.length > 0 && (
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            {socialLogins.map((provider) => (
+              <button
+                key={provider}
+                type="button"
+                className={SOFT_BUTTON}
+                disabled={busy !== null}
+                onClick={() => void social(provider)}
+              >
+                {busy === provider
+                  ? "Opening…"
+                  : provider === "google"
+                    ? "Continue with Google"
+                    : "Continue with Apple"}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <p className="mt-6 text-center">
+          {joining ? "Have an account?" : "New here?"}{" "}
+          {joining ? (
+            <button
+              type="button"
+              className="min-h-11 font-semibold underline underline-offset-4"
+              onClick={() => setTab("login")}
+            >
+              Log in
+            </button>
+          ) : (
+            <Link
+              to="/start"
+              className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            >
+              Start free week
+            </Link>
+          )}
+        </p>
+        <p className="text-center text-sm text-neutral-600">
+          Are you a coach?{" "}
+          <Link
+            to="/coach-login"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Coach login
+          </Link>
+        </p>
+      </div>
+    </SplitScreen>
   );
 }
 
@@ -228,89 +262,40 @@ function CredForm({
       }}
     >
       {withName && (
-        <div className="space-y-2">
-          <Label htmlFor="name">Full name</Label>
-          <Input
-            id="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-          />
-        </div>
+        <PlainField
+          id="name"
+          label="Name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+        />
       )}
-      <div className="space-y-2">
-        <Label htmlFor={`email-${cta}`}>Email</Label>
-        <Input
-          id={`email-${cta}`}
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@email.com"
-          autoComplete="email"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={`pw-${cta}`}>Password</Label>
-        <Input
-          id={`pw-${cta}`}
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="At least 8 characters"
-          autoComplete="new-password"
-          maxLength={128}
-        />
-      </div>
+      <PlainField
+        id="email"
+        label="Email"
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        autoComplete="email"
+      />
+      <PlainField
+        id="password"
+        label="Password"
+        type="password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        placeholder={withName ? "At least 8 characters" : ""}
+        autoComplete={withName ? "new-password" : "current-password"}
+        maxLength={128}
+      />
       {error && (
-        <p role="alert" className="text-xs font-medium text-foreground">
+        <p role="alert" className="text-sm font-medium">
           {error}
         </p>
       )}
-      <Button type="submit" className="dp-btn-pulse h-11 w-full font-bold" disabled={!valid || busy}>
-        {busy ? "Working…" : cta}
-      </Button>
+      <button type="submit" className={MAIN_BUTTON} disabled={!valid || busy}>
+        {busy ? "One moment…" : cta}
+      </button>
     </form>
-  );
-}
-
-function SocialBlock({
-  busy,
-  onPick,
-}: {
-  busy: string | null;
-  onPick: (p: "google" | "apple") => void;
-}) {
-  return (
-    <div className="mt-6">
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" />
-        <span className="dp-kicker">or</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-      <div className="mt-4 grid gap-2">
-        <Button
-          variant="outline"
-          className="h-11"
-          disabled={busy !== null}
-          onClick={() => onPick("google")}
-        >
-          {busy === "google" ? "Connecting…" : "Continue with Google"}
-        </Button>
-        <Button
-          variant="outline"
-          className="h-11"
-          disabled={busy !== null}
-          onClick={() => onPick("apple")}
-        >
-          {busy === "apple" ? "Connecting…" : "Continue with Apple"}
-        </Button>
-      </div>
-      <Link
-        to="/coach-login"
-        className="mt-6 block text-center text-xs text-muted-foreground hover:text-foreground"
-      >
-        Coach? Sign in to the coach portal
-      </Link>
-    </div>
   );
 }

@@ -1,13 +1,15 @@
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
-import { DPMark } from "@/components/dp/motivation";
+import { z } from "zod";
+import { SplitScreen } from "@/components/dp/plain";
 import { LoadingScreen } from "@/components/dp/app-shell";
 import { AssessmentWizard } from "@/components/dp/assessment-wizard";
 import { useDP } from "@/lib/dp-store";
+import { assessmentFrom, clearJoinChoice, readJoinChoice } from "@/lib/join-choice";
 
 export const Route = createFileRoute("/onboarding")({
   staticData: { sitemap: false },
+  validateSearch: z.object({ q: z.number().int().min(0).optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Client onboarding — DP" },
@@ -29,39 +31,33 @@ export const Route = createFileRoute("/onboarding")({
 function OnboardingPage() {
   const { ready, authReady, state, setOnboarding, grantHealthConsent } = useDP();
   const navigate = useNavigate();
+  const { q = 0 } = Route.useSearch();
 
   React.useEffect(() => {
     if (ready && authReady && !state.user) navigate({ to: "/auth" });
   }, [ready, authReady, state.user, navigate]);
 
+  const known = React.useMemo(() => {
+    const choice = ready ? readJoinChoice() : null;
+    return choice ? assessmentFrom(choice) : undefined;
+  }, [ready]);
+
   if (!ready || !authReady) return <LoadingScreen label="Preparing your onboarding…" />;
 
   return (
-    <div className="min-h-screen bg-background">
-      <main className="mx-auto max-w-3xl px-4 py-8">
-        <div className="flex items-center gap-3">
-          <DPMark />
-          <div>
-            <p className="dp-kicker text-xs text-muted-foreground">Assessment</p>
-            <h1 className="dp-display text-2xl font-black uppercase tracking-tight">
-              Client onboarding
-            </h1>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <AssessmentWizard
-            submitLabel="Save & continue"
-            onComplete={(data) => {
-              // Consent is recorded (versioned + timestamped) BEFORE any health data is written.
-              grantHealthConsent();
-              setOnboarding(data);
-              toast.success("Assessment saved. Here is what DP builds for you.");
-              navigate({ to: "/summary" });
-            }}
-          />
-        </div>
-      </main>
-    </div>
+    <SplitScreen>
+      <AssessmentWizard
+        known={known}
+        step={q}
+        onStep={(next) => navigate({ to: "/onboarding", search: { q: next } })}
+        onComplete={(data) => {
+          // Consent is recorded (versioned + timestamped) BEFORE any health data is written.
+          grantHealthConsent();
+          setOnboarding(data);
+          clearJoinChoice();
+          navigate({ to: "/summary" });
+        }}
+      />
+    </SplitScreen>
   );
 }

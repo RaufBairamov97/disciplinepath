@@ -1,25 +1,36 @@
+/** The coach's clients: a list, and one page for each of them. */
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Flame, MessageSquare, Trash2, UserPlus, Users } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Apple, ChevronLeft, ChevronRight, CreditCard, Dumbbell } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { ChatPanel } from "@/components/dp/chat-panel";
-import { ClientProgressCharts } from "@/components/dp/client-progress-charts";
-import { CoachPlanEditor } from "@/components/dp/coach-plan-editor";
+import { ClientProgress } from "@/components/dp/client-progress-charts";
+import { ClientNotes, ClientReminders } from "@/components/dp/coach-client-notes";
+import {
+  ClientCheckIns,
+  ClientHealth,
+  ClientSignedForm,
+} from "@/components/dp/coach-client-review";
+import { LeaveClient } from "@/components/dp/coach-handover";
+import { useRoster } from "@/components/dp/coach-sessions";
+import { Folder } from "@/components/dp/folder";
+import { EditDialog } from "@/components/dp/plan-parts";
+import { ChoiceRow, PlainField, SOFT_BUTTON } from "@/components/dp/plain";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { apiClient } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
-
-type ClientNote = {
-  id: string;
-  logType: string;
-  content: string;
-  tags: string[];
-  createdAt: string;
-  answered: boolean;
-};
+import { useAuth } from "@/lib/auth-context";
+import { PLAN_AMOUNTS } from "@/lib/plans";
+import { formatHeight, formatWeight } from "@/lib/units";
 
 export type CoachClient = {
   id: string;
@@ -42,395 +53,292 @@ export type CoachClient = {
   carbsG: number | null;
   fatG: number | null;
   conversationId: string | null;
+  /** Their coach left them for another coach to pick up. */
+  waitingForCoach: boolean;
+  monthlyAmount: number;
+  planSource: "stripe" | "coach" | "existing" | null;
+  planValidUntil: string | null;
+  checkInsToReview: number;
   pendingNoteCount: number;
   flaggedNoteCount: number;
-  notes: ClientNote[];
+  notes: {
+    id: string;
+    logType: string;
+    content: string;
+    tags: string[];
+    createdAt: string;
+    answered: boolean;
+  }[];
 };
 
-const FLAG_TAGS = new Set(["injury", "joint_pain", "substitution_request"]);
+const planName = (amount: number) => (amount > 0 ? `$${amount} a month` : "No plan");
+const waitingFor = (c: CoachClient) => c.pendingNoteCount + c.checkInsToReview;
 
-function tagLabel(tag: string) {
-  return tag.replace(/_/g, " ");
-}
+export function CoachClients({ openClientId }: { openClientId?: string | undefined }) {
+  const { user } = useAuth();
+  const roster = useRoster(user?.id);
 
-export function CoachClients() {
-  const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
-  const [reply, setReply] = React.useState("");
-  const [replyTo, setReplyTo] = React.useState<string | null>(null);
-  const [newEmail, setNewEmail] = React.useState("");
-  const [adding, setAdding] = React.useState(false);
-
-  const roster = useQuery({
-    queryKey: ["coach", "clients"],
-    queryFn: async () =>
-      (await apiClient.get<{ data: { clients: CoachClient[] } }>("/v1/coach/clients")).data.clients,
-    staleTime: 30_000,
-  });
+  if (roster.isLoading) return <p className="text-lg text-muted-foreground">Loading…</p>;
+  if (roster.isError)
+    return <p className="text-lg">Your clients could not load. Check your internet and refresh.</p>;
 
   const clients = roster.data ?? [];
-  const selected = clients.find((c) => c.id === selectedId) ?? clients[0] ?? null;
-
-  const conversation = useQuery({
-    queryKey: ["coach", "conversation", selected?.id],
-    queryFn: async () =>
-      (
-        await apiClient.post<{ data: { id: string } }>("/v1/messages/conversations", {
-          clientId: selected!.id,
-        })
-      ).data,
-    enabled: Boolean(selected?.id),
-    staleTime: Infinity,
-  });
-
-  const postNote = useMutation({
-    mutationFn: async (input: { clientLogNoteId: string; content: string; responseType: string }) =>
-      apiClient.post("/v1/coach/notes", input),
-    onSuccess: () => {
-      toast.success("Reply sent to the client.");
-      setReply("");
-      setReplyTo(null);
-      void queryClient.invalidateQueries({ queryKey: ["coach", "clients"] });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  const addClient = useMutation({
-    mutationFn: async (email: string) => apiClient.post("/v1/coach/clients", { email }),
-    onSuccess: () => {
-      toast.success("Client added to your roster.");
-      setNewEmail("");
-      setAdding(false);
-      void queryClient.invalidateQueries({ queryKey: ["coach", "clients"] });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  const removeClient = useMutation({
-    mutationFn: async (clientId: string) =>
-      apiClient.delete("/v1/coach/clients", { body: { clientId } }),
-    onSuccess: (_data, clientId) => {
-      toast.success("Client removed from your roster.");
-      if (selectedId === clientId) setSelectedId(null);
-      void queryClient.invalidateQueries({ queryKey: ["coach", "clients"] });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  if (roster.isLoading) {
-    return <p className="text-sm text-muted-foreground">Loading your clients…</p>;
-  }
-  if (roster.isError) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Could not load the client list. {(roster.error as Error).message}
-      </p>
-    );
-  }
-  if (clients.length === 0) {
-    return (
-      <div className="border border-border bg-card p-6">
-        <p className="dp-kicker">No assigned clients yet</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          As people finish onboarding they appear here with their streaks, activity and any notes
-          waiting on a reply.
-        </p>
-      </div>
-    );
-  }
-
-  const totalPending = clients.reduce((a, c) => a + c.pendingNoteCount, 0);
-  const totalFlagged = clients.reduce((a, c) => a + c.flaggedNoteCount, 0);
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-px border border-border bg-border">
-        <Stat icon={Users} label="Clients" value={String(clients.length)} />
-        <Stat icon={MessageSquare} label="Notes waiting" value={String(totalPending)} />
-        <Stat icon={AlertTriangle} label="Flagged" value={String(totalFlagged)} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
-        <div className="border border-border bg-card">
-          <div className="border-b border-border p-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="dp-kicker">Assigned clients</p>
-              <Button size="sm" variant="outline" onClick={() => setAdding((v) => !v)}>
-                <UserPlus className="mr-1 h-3.5 w-3.5" /> Add
-              </Button>
-            </div>
-            {adding && (
-              <form
-                className="mt-3 flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (newEmail.trim()) addClient.mutate(newEmail.trim());
-                }}
-              >
-                <Input
-                  type="email"
-                  required
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="client@email.com"
-                  className="h-9 text-sm"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="font-bold"
-                  disabled={addClient.isPending}
-                >
-                  {addClient.isPending ? "Adding…" : "Add"}
-                </Button>
-              </form>
-            )}
-          </div>
-          <ul className="divide-y divide-border">
-            {clients.map((c) => (
-              <li key={c.id}>
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelectedId(c.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") setSelectedId(c.id);
-                  }}
-                  className={cn(
-                    "w-full p-4 text-left transition-colors",
-                    c.id === selected?.id ? "bg-surface" : "hover:bg-surface/50",
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-medium">{c.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {c.goal ?? "No plan yet"} · last active {c.lastActiveDate ?? "never"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {c.pendingNoteCount > 0 && (
-                        <Badge variant="outline">{c.pendingNoteCount} new</Badge>
-                      )}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                        title={`Remove ${c.name}`}
-                        disabled={removeClient.isPending}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (
-                            window.confirm(
-                              `Remove ${c.name} from your roster? Their account and data are kept.`,
-                            )
-                          ) {
-                            removeClient.mutate(c.id);
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                  <p className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Flame className="h-3 w-3" /> {c.currentStreak}-day streak
-                    </span>
-                    <span>{c.totalWorkouts} workouts</span>
-                    {c.flaggedNoteCount > 0 && (
-                      <span className="flex items-center gap-1 text-foreground">
-                        <AlertTriangle className="h-3 w-3" /> {c.flaggedNoteCount} flagged
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {selected && (
-          <div className="space-y-4">
-            <div className="border border-border bg-card p-5">
-              <p className="dp-kicker">Client info · {selected.name}</p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-                <InfoRow label="Email" value={selected.email} />
-                <InfoRow label="Phone" value={selected.phone} />
-                <InfoRow label="Goal" value={selected.goal?.replace(/_/g, " ")} />
-                <InfoRow label="Experience" value={selected.experienceLevel} />
-                <InfoRow label="Age" value={selected.age != null ? String(selected.age) : null} />
-                <InfoRow
-                  label="Height"
-                  value={selected.heightCm != null ? `${selected.heightCm} cm` : null}
-                />
-                <InfoRow
-                  label="Weight"
-                  value={
-                    selected.currentWeightKg != null
-                      ? `${selected.currentWeightKg} kg${selected.targetWeightKg != null ? ` → ${selected.targetWeightKg} kg` : ""}`
-                      : null
-                  }
-                />
-                <InfoRow label="Activity" value={selected.activityLevel?.replace(/_/g, " ")} />
-                <InfoRow
-                  label="Targets"
-                  value={
-                    selected.targetKcal
-                      ? `${selected.targetKcal} kcal · ${selected.proteinG}P / ${selected.carbsG}C / ${selected.fatG}F`
-                      : null
-                  }
-                />
-              </dl>
-            </div>
-
-            <div className="border border-border bg-card p-5">
-              <p className="dp-kicker">Log review · {selected.name}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {selected.experienceLevel ?? "experience unknown"} ·{" "}
-                {selected.targetKcal
-                  ? `${selected.targetKcal} kcal / ${selected.proteinG}g protein`
-                  : "no targets set"}
-              </p>
-
-              {selected.notes.length === 0 ? (
-                <p className="mt-4 text-sm text-muted-foreground">No notes from this client yet.</p>
-              ) : (
-                <ul className="mt-4 space-y-3">
-                  {selected.notes.map((n) => (
-                    <li key={n.id} className="border border-border bg-surface p-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline">{n.logType}</Badge>
-                        {n.tags.map((t) => (
-                          <Badge key={t} variant={FLAG_TAGS.has(t) ? "default" : "secondary"}>
-                            {tagLabel(t)}
-                          </Badge>
-                        ))}
-                        {n.answered && (
-                          <span className="text-[11px] text-muted-foreground">answered</span>
-                        )}
-                      </div>
-                      <p className="mt-2 text-sm">{n.content}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {new Date(n.createdAt).toLocaleString()}
-                      </p>
-
-                      {replyTo === n.id ? (
-                        <div className="mt-3 space-y-2">
-                          <Textarea
-                            rows={3}
-                            value={reply}
-                            onChange={(e) => setReply(e.target.value)}
-                            placeholder="Reply, approve an adjustment, or flag a call…"
-                          />
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              size="sm"
-                              className="font-bold"
-                              disabled={!reply.trim() || postNote.isPending}
-                              onClick={() =>
-                                postNote.mutate({
-                                  clientLogNoteId: n.id,
-                                  content: reply.trim(),
-                                  responseType: "feedback",
-                                })
-                              }
-                            >
-                              Send feedback
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={!reply.trim() || postNote.isPending}
-                              onClick={() =>
-                                postNote.mutate({
-                                  clientLogNoteId: n.id,
-                                  content: reply.trim(),
-                                  responseType: "adjustment_approved",
-                                })
-                              }
-                            >
-                              Approve adjustment
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={postNote.isPending}
-                              onClick={() =>
-                                postNote.mutate({
-                                  clientLogNoteId: n.id,
-                                  content: reply.trim() || "Flagged for a call.",
-                                  responseType: "call_flagged",
-                                })
-                              }
-                            >
-                              Flag a call
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => setReplyTo(null)}>
-                              Cancel
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="mt-3"
-                          onClick={() => {
-                            setReplyTo(n.id);
-                            setReply("");
-                          }}
-                        >
-                          Reply
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <ClientProgressCharts clientId={selected.id} clientName={selected.name} />
-
-            <CoachPlanEditor clientId={selected.id} clientName={selected.name} />
-
-            <ChatPanel
-              conversationId={conversation.data?.id ?? null}
-              title={`Direct chat · ${selected.name}`}
-              subtitle="Live — your client sees this instantly"
-            />
-          </div>
-        )}
-      </div>
-    </div>
+  if (!openClientId) return <ClientList clients={clients} />;
+  const client = clients.find((c) => c.id === openClientId);
+  return client ? (
+    <ClientPage key={client.id} client={client} />
+  ) : (
+    <>
+      <BackToClients />
+      <p className="mt-4 text-lg">This person is not one of your clients.</p>
+    </>
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
+function ClientList({ clients }: { clients: CoachClient[] }) {
+  const [search, setSearch] = React.useState("");
+  const [adding, setAdding] = React.useState(false);
+  const words = search.trim().toLowerCase();
+  const shown = clients
+    .filter((c) => `${c.name} ${c.email ?? ""}`.toLowerCase().includes(words))
+    .sort((a, b) => waitingFor(b) - waitingFor(a) || a.name.localeCompare(b.name));
+
   return (
     <div>
-      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 break-words">{value ?? "—"}</dd>
+      <h1 className="dp-wide text-3xl">Clients</h1>
+      {clients.length > 7 && (
+        <div className="mt-5">
+          <PlainField
+            id="client-search"
+            label="Search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
+      {shown.length === 0 && (
+        <p className="mt-5 text-lg">
+          {clients.length === 0
+            ? "New clients show up here by themselves."
+            : "No one by that name."}
+        </p>
+      )}
+      <ul className="mt-3">
+        {shown.map((c) => (
+          <li key={c.id} className="border-b border-border">
+            <Link
+              to="/clients"
+              search={{ client: c.id }}
+              className="flex min-h-20 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-foreground"
+            >
+              <span className="min-w-0 flex-1">
+                <span translate="no" className="block truncate text-lg font-bold">
+                  {c.name}
+                </span>
+                <span className="block text-muted-foreground">
+                  {c.waitingForCoach ? "Waiting for another coach" : planName(c.monthlyAmount)}
+                </span>
+              </span>
+              {waitingFor(c) > 0 && (
+                <span className="rounded-full bg-black px-3 py-1 text-sm font-semibold text-gold">
+                  {waitingFor(c)} new
+                </span>
+              )}
+              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className={`${SOFT_BUTTON} mt-6`} onClick={() => setAdding(true)}>
+        Add a client
+      </button>
+      {adding && <AddClient onClose={() => setAdding(false)} />}
     </div>
   );
 }
 
-function Stat({
+function AddClient({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [email, setEmail] = React.useState("");
+  const add = useMutation({
+    mutationFn: () => apiClient.post("/v1/coach/clients", { email: email.trim() }),
+    onSuccess: () => {
+      toast.success("Client added.");
+      void queryClient.invalidateQueries({ queryKey: ["coach", "clients"] });
+      onClose();
+    },
+  });
+  return (
+    <EditDialog
+      title="Add a client"
+      description="They need an account first. Use the email they log in with."
+      problem={add.isError ? (add.error as Error).message : null}
+      canSave={/^\S+@\S+\.\S+$/.test(email.trim()) && !add.isPending}
+      onClose={onClose}
+      onSave={() => add.mutate()}
+    >
+      <PlainField
+        id="client-email"
+        label="Email"
+        type="email"
+        autoComplete="off"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+    </EditDialog>
+  );
+}
+
+const BackToClients = () => (
+  <Link to="/clients" search={{}} className="inline-flex min-h-11 items-center gap-1 font-semibold">
+    <ChevronLeft className="size-5" aria-hidden /> Clients
+  </Link>
+);
+
+function ClientPage({ client }: { client: CoachClient }) {
+  const days = client.currentStreak;
+  return (
+    <div>
+      <BackToClients />
+      <h1 translate="no" className="dp-wide mt-1 break-words text-3xl">
+        {client.name}
+      </h1>
+      <p className="mt-1 text-lg text-muted-foreground">
+        {planName(client.monthlyAmount)}
+        {days > 0 && `, ${days} ${days === 1 ? "day" : "days"} in a row`}
+      </p>
+
+      <nav aria-label={`${client.name}'s plan`} className="mt-5 grid grid-cols-2 gap-3">
+        <PlanLink clientId={client.id} show="workouts" icon={Dumbbell} name="Workouts" />
+        <PlanLink clientId={client.id} show="meals" icon={Apple} name="Meals" />
+      </nav>
+      <Link to="/messages" search={{ client: client.id }} className={`${SOFT_BUTTON} mt-3`}>
+        {`Message ${client.name.split(/[\s@]/)[0]}`}
+      </Link>
+
+      <div className="mt-6 space-y-3">
+        <ClientHealth clientId={client.id} />
+        <ClientCheckIns clientId={client.id} waiting={client.checkInsToReview} />
+        <ClientNotes client={client} />
+        <ClientProgress clientId={client.id} workouts={client.totalWorkouts} />
+        <ClientSignedForm clientId={client.id} />
+        <ClientReminders clientId={client.id} />
+        <ClientDetails client={client} />
+      </div>
+    </div>
+  );
+}
+
+function PlanLink({
+  clientId,
+  show,
   icon: Icon,
-  label,
-  value,
+  name,
 }: {
+  clientId: string;
+  show: "workouts" | "meals";
   icon: React.ElementType;
-  label: string;
-  value: string;
+  name: string;
 }) {
   return (
-    <div className="bg-card px-4 py-3">
-      <div className="flex items-center gap-2">
-        <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-        <p className="dp-kicker">{label}</p>
+    <Link
+      to="/plan"
+      search={{ client: clientId, show }}
+      className="flex min-h-28 flex-col justify-between rounded-3xl bg-black p-5 text-gold hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+    >
+      <Icon className="size-7" aria-hidden />
+      <span className="text-lg font-bold">{name}</span>
+    </Link>
+  );
+}
+
+/** Who they are, what they pay, and taking them off the list. */
+function ClientDetails({ client }: { client: CoachClient }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["coach", "clients"] });
+
+  const setPlan = useMutation({
+    mutationFn: (monthlyAmount: number) =>
+      apiClient.patch("/v1/coach/clients", { clientId: client.id, monthlyAmount }),
+    onSuccess: () => {
+      toast.success("Plan saved.");
+      void refresh();
+      void queryClient.invalidateQueries({ queryKey: ["coach", "health", client.id] });
+    },
+    onError: () => toast.error("It was not saved. Please try again."),
+  });
+  const remove = useMutation({
+    mutationFn: () => apiClient.delete("/v1/coach/clients", { body: { clientId: client.id } }),
+    onSuccess: () => {
+      toast.success(`${client.name} is off your list.`);
+      void refresh();
+      void navigate({ to: "/clients", search: {} });
+    },
+    onError: () => toast.error("It was not removed. Please try again."),
+  });
+
+  const rows = [
+    ["Email", client.email],
+    ["Phone", client.phone],
+    ["Goal", client.goal?.replace(/_/g, " ")],
+    ["Age", client.age],
+    ["Height", client.heightCm != null && formatHeight(client.heightCm)],
+    ["Weight", client.currentWeightKg != null && formatWeight(client.currentWeightKg)],
+    ["Last here", client.lastActiveDate],
+  ].filter(([, value]) => value);
+
+  return (
+    <Folder icon={CreditCard} name="Details and price" detail={planName(client.monthlyAmount)}>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={String(label)} className="flex gap-3 border-b border-border py-2">
+            <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 break-words font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-5 rounded-2xl bg-background p-4">
+        <ChoiceRow
+          label="Plan"
+          options={[
+            { value: 0, label: "None" },
+            ...PLAN_AMOUNTS.map((amount) => ({ value: amount as number, label: `$${amount}` })),
+          ]}
+          value={client.monthlyAmount}
+          onPick={(amount) => {
+            if (amount !== client.monthlyAmount && !setPlan.isPending) setPlan.mutate(amount);
+          }}
+        />
+        <p className="mt-3 text-muted-foreground">
+          {client.planSource === "stripe"
+            ? "They pay by card. Changing this does not change what they are charged."
+            : "Use this for people who pay you another way."}
+        </p>
       </div>
-      <p className="dp-display mt-1 text-xl font-black">{value}</p>
-    </div>
+      <LeaveClient client={client} />
+      <AlertDialog>
+        <AlertDialogTrigger
+          className="mt-3 min-h-12 w-full font-semibold text-muted-foreground hover:text-foreground"
+          disabled={remove.isPending}
+        >
+          Take {client.name} off my list
+        </AlertDialogTrigger>
+        <AlertDialogContent className="rounded-3xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Take {client.name} off your list?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You won&apos;t see them here any more. They keep their account
+              {client.planSource === "stripe" ? ", and they keep paying until they cancel" : ""}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep them</AlertDialogCancel>
+            <AlertDialogAction onClick={() => remove.mutate()}>Take them off</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Folder>
   );
 }

@@ -1,36 +1,27 @@
-import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Send } from "lucide-react";
-import { apiClient } from "@/lib/api/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
-import { ChatPanel } from "@/components/dp/chat-panel";
-import { DPMark } from "@/components/dp/motivation";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { z } from "zod";
+import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
+import { ChatPanel, ChatView } from "@/components/dp/chat-panel";
+import { useRoster } from "@/components/dp/coach-sessions";
+import { CoachingLocked, SampleRows } from "@/components/dp/coaching-locked";
 import { useAuth } from "@/lib/auth-context";
-import { useDP, uid } from "@/lib/dp-store";
-import { useConversations, useEnsureConversation } from "@/lib/use-messaging";
-import { cn } from "@/lib/utils";
+import { useCoachingAccess } from "@/lib/coaching";
+import { uid, useDP } from "@/lib/dp-store";
+import { useEnsureConversation, useUnreadByClient } from "@/lib/use-messaging";
 
 export const Route = createFileRoute("/messages")({
   staticData: { sitemap: false },
+  validateSearch: z.object({
+    /** For coaches: whose chat is open. */
+    client: z.string().uuid().optional().catch(undefined),
+  }),
   head: () => ({
     meta: [
-      { title: "Coach messages — DP" },
-      {
-        name: "description",
-        content:
-          "Real-time direct messaging between you and your DP coach, with a toggle to turn DMs on or off.",
-      },
-      { property: "og:title", content: "Coach messages — DP" },
-      {
-        property: "og:description",
-        content: "Talk to your DP coach directly, in real time, inside the platform.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { title: "Chat — DP" },
+      { name: "description", content: "Messages between you and your coach." },
+      { property: "og:title", content: "Chat — DP" },
+      { property: "og:description", content: "Messages between you and your coach." },
     ],
   }),
   component: MessagesPage,
@@ -38,206 +29,168 @@ export const Route = createFileRoute("/messages")({
 
 function MessagesPage() {
   const { ready, allowed } = useDPGate();
-  const { state, update } = useDP();
+  const { state } = useDP();
   const { isAuthenticated, hasRole } = useAuth();
+  const { client } = Route.useSearch();
 
   if (!ready || !allowed) return <LoadingScreen />;
 
-  const c = state.client;
   const isCoach = hasRole("coach") || hasRole("admin") || state.user?.role === "coach";
-
   return (
     <AppShell>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="dp-kicker">DP Messaging</p>
-          <h1 className="dp-display text-3xl font-black uppercase tracking-tight">
-            {isCoach ? "Client thread" : "Your coach"}
-          </h1>
-        </div>
-        {!isCoach && (
-          <label className="flex items-center gap-3 border border-border bg-card px-4 py-3 text-sm">
-            <span>Direct messages</span>
-            <Switch
-              checked={c.dmEnabled}
-              onCheckedChange={(v) => update((cs) => ({ ...cs, dmEnabled: v }))}
-            />
-          </label>
-        )}
-      </div>
-
-      <div className="mt-6">
-        {isAuthenticated ? (
-          <LiveThread dmEnabled={isCoach || c.dmEnabled} isCoach={isCoach} />
+      <div className="mx-auto max-w-2xl">
+        {!isAuthenticated ? (
+          <>
+            <h1 className="dp-wide mb-5 text-3xl">Your coach</h1>
+            <DemoChat />
+          </>
+        ) : !isCoach ? (
+          <ClientChat />
+        ) : client ? (
+          <CoachChat key={client} clientId={client} />
         ) : (
-          <LocalThread />
+          <CoachChatList />
         )}
       </div>
     </AppShell>
   );
 }
 
-/** Signed-in chat: real conversation row, live delivery, read receipts. */
-function LiveThread({ dmEnabled, isCoach }: { dmEnabled: boolean; isCoach: boolean }) {
-  // Clients open (or reuse) the thread with their assigned coach. Coaches have
-  // many threads instead, so they pick from their existing conversations.
-  const ensured = useEnsureConversation({}, !isCoach);
-  const list = useConversations(isCoach);
-  const [picked, setPicked] = React.useState<string | null>(null);
-
-  // Names for the thread switcher so coaches see people, not identifiers.
-  const roster = useQuery({
-    queryKey: ["coach", "clients"],
-    queryFn: async () =>
-      (
-        await apiClient.get<{
-          data: { clients: { id: string; name: string | null; email: string | null }[] };
-        }>("/v1/coach/clients")
-      ).data.clients,
-    enabled: isCoach,
-    staleTime: 60_000,
-  });
-  const nameFor = (clientId: string) => {
-    const match = roster.data?.find((r) => r.id === clientId);
-    return match?.name || match?.email || `Client ${clientId.slice(0, 6)}`;
-  };
-
-  const conversations = list.data ?? [];
-  const activeId = isCoach ? (picked ?? conversations[0]?.id ?? null) : (ensured.data?.id ?? null);
-  const activeClientId = conversations.find((c) => c.id === activeId)?.clientId;
-  const loading = isCoach ? list.isLoading : ensured.isLoading;
-
-  if (loading) {
-    return <p className="text-sm text-muted-foreground">Opening your thread…</p>;
-  }
-
-  if (!activeId) {
-    return (
-      <div className="border border-border bg-card p-6">
-        <p className="dp-kicker">{isCoach ? "No client threads yet" : "No coach assigned yet"}</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {isCoach
-            ? "Open a client from the coach console to start a conversation."
-            : "Direct messaging opens as soon as a coach is attached to your account."}
-        </p>
-      </div>
-    );
-  }
-
+function ClientChat() {
+  const access = useCoachingAccess();
+  const conversation = useEnsureConversation({}, access.data === true);
   return (
-    <div className="space-y-3">
-      {isCoach && conversations.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {conversations.map((conv) => (
-            <Button
-              key={conv.id}
-              type="button"
-              variant={conv.id === activeId ? "default" : "outline"}
-              size="sm"
-              onClick={() => setPicked(conv.id)}
-            >
-              {nameFor(conv.clientId)}
-            </Button>
-          ))}
-        </div>
+    <>
+      <h1 className="dp-wide mb-5 text-3xl">Your coach</h1>
+      {access.data === false ? (
+        <CoachingLocked feature="Coach messages">
+          <SampleRows
+            rows={[
+              "You: My knee was sore after the lunges.",
+              "Coach: Swap them for step-ups this week and tell me how it feels.",
+              "You: Much better, thanks.",
+              "Coach: Good. Same weight on Friday.",
+            ]}
+          />
+        </CoachingLocked>
+      ) : access.isLoading || conversation.isLoading ? (
+        <p className="text-lg text-muted-foreground">Loading…</p>
+      ) : conversation.data ? (
+        <ChatPanel
+          conversationId={conversation.data.id}
+          empty="Tell your coach how training is going."
+        />
+      ) : (
+        <p className="text-lg">You don&apos;t have a coach yet. Your chat opens when you do.</p>
       )}
-      <ChatPanel
-        conversationId={activeId}
-        title={isCoach ? (activeClientId ? nameFor(activeClientId) : "Client") : "DP Coach"}
-        subtitle="Live — messages arrive the moment they're sent"
-        disabled={!dmEnabled}
-        disabledHint="Direct messages are off"
-        className="h-[60vh]"
-      />
-    </div>
+    </>
   );
 }
 
-/** Guest/demo chat kept on-device so the demo still works without an account. */
-function LocalThread() {
-  const { state, addMessage } = useDP();
-  const [text, setText] = React.useState("");
-  const endRef = React.useRef<HTMLDivElement | null>(null);
-  const c = state.client;
-
-  React.useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [state.client.messages.length]);
-
-  const send = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    addMessage({ id: uid(), from: "client", text: text.trim(), at: new Date().toISOString() });
-    setText("");
-    setTimeout(() => {
-      addMessage({
-        id: uid(),
-        from: "coach",
-        text: "Got it. I'll fold that into your next block — keep logging in the meantime. DISCIPLINE beats intensity.",
-        at: new Date().toISOString(),
-      });
-    }, 1200);
-  };
-
+function CoachChatList() {
+  const { user } = useAuth();
+  const roster = useRoster(user?.id);
+  const unread = useUnreadByClient(user?.id).data ?? {};
+  // Whoever is waiting for an answer comes first.
+  const clients = [...(roster.data ?? [])].sort(
+    (a, b) => (unread[b.id] ?? 0) - (unread[a.id] ?? 0) || a.name.localeCompare(b.name),
+  );
   return (
-    <div className="flex h-[60vh] flex-col border border-border bg-card">
-      <div className="flex items-center gap-3 border-b border-border p-4">
-        <DPMark />
-        <div>
-          <p className="text-sm font-medium">DP Coach (demo)</p>
-          <p className="text-xs text-muted-foreground">
-            Create an account for real-time coaching replies
-          </p>
-        </div>
-      </div>
-
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
-        {c.messages.length === 0 ? (
-          <EmptyState
-            title="No messages yet"
-            body="Say what's actually getting in the way. Your coach can only fix what they know about."
-          />
-        ) : (
-          c.messages.map((m) => {
-            const mine = m.from === "client";
+    <>
+      <h1 className="dp-wide text-3xl">Chat</h1>
+      {roster.isLoading ? (
+        <p className="mt-5 text-lg text-muted-foreground">Loading…</p>
+      ) : roster.isError ? (
+        <p className="mt-5 text-lg">
+          Your clients could not load. Check your internet and refresh.
+        </p>
+      ) : clients.length === 0 ? (
+        <p className="mt-5 text-lg">No clients yet.</p>
+      ) : (
+        <ul className="mt-4">
+          {clients.map((c) => {
+            const count = unread[c.id] ?? 0;
             return (
-              <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
-                <div
-                  className={cn(
-                    "max-w-[80%] border p-3 text-sm",
-                    mine
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border bg-surface text-foreground",
-                  )}
+              <li key={c.id} className="border-b border-border">
+                <Link
+                  to="/messages"
+                  search={{ client: c.id }}
+                  className="flex min-h-18 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-foreground"
                 >
-                  <p>{m.text}</p>
-                  <p
-                    className={cn(
-                      "mt-1 text-[10px]",
-                      mine ? "text-background/70" : "text-muted-foreground",
-                    )}
-                  >
-                    {m.from === "coach" ? "Coach" : "You"} · {new Date(m.at).toLocaleString()}
-                  </p>
-                </div>
-              </div>
+                  <span translate="no" className="min-w-0 flex-1 truncate text-lg font-bold">
+                    {c.name}
+                  </span>
+                  {count > 0 && (
+                    <span className="rounded-full bg-black px-3 py-1 text-sm font-semibold text-gold">
+                      {count} new
+                    </span>
+                  )}
+                  <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
             );
-          })
-        )}
-        <div ref={endRef} />
-      </div>
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
 
-      <form onSubmit={send} className="flex gap-2 border-t border-border p-3">
-        <Input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={c.dmEnabled ? "Write a message…" : "Turn direct messages on to write"}
-          disabled={!c.dmEnabled}
-        />
-        <Button type="submit" disabled={!text.trim() || !c.dmEnabled} className="font-bold">
-          <Send className="mr-1 h-4 w-4" /> Send
-        </Button>
-      </form>
-    </div>
+function CoachChat({ clientId }: { clientId: string }) {
+  const { user } = useAuth();
+  const roster = useRoster(user?.id);
+  const conversation = useEnsureConversation({ clientId });
+  const client = roster.data?.find((c) => c.id === clientId);
+  return (
+    <>
+      <Link
+        to="/messages"
+        search={{}}
+        className="inline-flex min-h-11 items-center gap-1 font-semibold"
+      >
+        <ChevronLeft className="size-5" aria-hidden /> Chat
+      </Link>
+      <h1 className="dp-wide mb-5 text-3xl">
+        {client ? (
+          <Link to="/clients" search={{ client: clientId }} className="hover:underline">
+            {client.name}
+          </Link>
+        ) : (
+          "Client"
+        )}
+      </h1>
+      {conversation.isLoading ? (
+        <p className="text-lg text-muted-foreground">Loading…</p>
+      ) : conversation.data ? (
+        <ChatPanel conversationId={conversation.data.id} empty="Say hi." />
+      ) : (
+        <p className="text-lg">This chat could not open. Check your internet and refresh.</p>
+      )}
+    </>
+  );
+}
+
+/** Without an account the chat stays on this device, with a ready-made answer. */
+function DemoChat() {
+  const { state, addMessage } = useDP();
+  const add = (from: "client" | "coach", text: string) =>
+    addMessage({ id: uid(), from, text, at: new Date().toISOString() });
+  return (
+    <ChatView
+      empty="This is an example. Make an account to talk to a real coach."
+      messages={state.client.messages.map((m) => ({
+        id: m.id,
+        text: m.text,
+        mine: m.from === "client",
+        at: m.at,
+      }))}
+      onSend={async (text) => {
+        add("client", text);
+        setTimeout(
+          () => add("coach", "This is an example answer. With an account, your coach writes here."),
+          1200,
+        );
+      }}
+    />
   );
 }

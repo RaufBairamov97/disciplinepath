@@ -1,7 +1,7 @@
+/** Answers for people who can't get in. All of it is in the app: nothing they do here is sent. */
 import * as React from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,90 +9,96 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { getSignInHelp } from "@/lib/signin-help.functions";
+import { useSocialLogins } from "@/lib/social-login";
+
+type Answer = { problem: string; steps: string[]; social?: boolean };
+
+const ANSWERS: Answer[] = [
+  {
+    problem: "My password doesn't work",
+    steps: [
+      "Check that the email is the one you joined with.",
+      "Tap Forgot password? and we send you a link.",
+      "Open the link on this device and pick a new password.",
+    ],
+  },
+  {
+    problem: "No email came",
+    steps: [
+      "Look in Spam and Promotions.",
+      "Wait 5 minutes. It can be slow.",
+      "Check that you typed your email right, then ask again. Only the newest link works.",
+    ],
+  },
+  {
+    problem: "The link doesn't work",
+    steps: [
+      "A link works once, and only for a short time.",
+      "Ask for a new one and open it right away.",
+      "Open it on the same phone or computer you asked from.",
+    ],
+  },
+  {
+    problem: "I just joined and can't get in",
+    steps: [
+      "We sent you an email. Open the link in it first.",
+      "Then come back here and log in with your email and password.",
+    ],
+  },
+  {
+    problem: "I joined with Google or Apple",
+    social: true,
+    steps: [
+      "You have no password here. Use the same button again.",
+      "If Apple hid your email, always use the Apple button.",
+    ],
+  },
+];
 
 export function SignInHelp() {
-  const ask = useServerFn(getSignInHelp);
-  const [kind, setKind] = React.useState<"signin" | "email">("signin");
-  const [problem, setProblem] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [answer, setAnswer] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (problem.trim().length < 10) {
-      setError("Please describe the problem in a bit more detail.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setAnswer(null);
-    try {
-      const r = await ask({ data: { problem, kind } });
-      if (r.ok) setAnswer(r.text);
-      else setError(r.error);
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const social = useSocialLogins().length > 0;
   return (
     <Dialog>
       <DialogTrigger asChild>
         <button
           type="button"
-          className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="min-h-11 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          Trouble signing in or getting emails?
+          Can't get in?
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-md">
-        <DialogTitle>Get help signing in</DialogTitle>
-        <DialogDescription>
-          Describe what's happening and our assistant will suggest steps to fix it. Never include
-          your password.
-        </DialogDescription>
-        <form onSubmit={submit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              variant={kind === "signin" ? "default" : "outline"}
-              onClick={() => setKind("signin")}
-            >
-              Can't sign in
-            </Button>
-            <Button
-              type="button"
-              variant={kind === "email" ? "default" : "outline"}
-              onClick={() => setKind("email")}
-            >
-              No email arrived
-            </Button>
-          </div>
-          <Textarea
-            rows={4}
-            maxLength={1500}
-            value={problem}
-            onChange={(e) => setProblem(e.target.value)}
-            placeholder="e.g. I asked for a password reset 10 minutes ago but nothing came."
-          />
-          <Button type="submit" className="w-full font-bold" disabled={busy}>
-            {busy ? "Thinking…" : "Suggest fixes"}
-          </Button>
-        </form>
-        {error && (
-          <p role="alert" className="text-sm font-medium">
-            {error}
-          </p>
-        )}
-        {answer && (
-          <div className="max-h-72 overflow-y-auto whitespace-pre-wrap border border-border bg-surface/60 p-3 text-sm">
-            {answer}
-          </div>
-        )}
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+        <DialogTitle className="text-2xl font-bold">Can't get in?</DialogTitle>
+        <DialogDescription className="text-base">Tap what happened.</DialogDescription>
+        <ul>
+          {ANSWERS.filter((answer) => social || !answer.social).map((answer) => (
+            <li key={answer.problem} className="border-b border-border">
+              <details name="login-help" className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-lg font-bold focus-visible:outline-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+                  <span className="flex-1">{answer.problem}</span>
+                  <ChevronDown
+                    className="size-5 shrink-0 transition-transform group-open:rotate-180"
+                    aria-hidden
+                  />
+                </summary>
+                <ol className="list-decimal space-y-2 pb-5 pl-5 text-lg">
+                  {answer.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              </details>
+            </li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground">
+          Do you train with a coach already? They can check the email you joined with.
+        </p>
+        <p className="text-muted-foreground">
+          Are you a coach?{" "}
+          <Link to="/coach-login" className="underline underline-offset-4">
+            Coach login
+          </Link>
+        </p>
       </DialogContent>
     </Dialog>
   );

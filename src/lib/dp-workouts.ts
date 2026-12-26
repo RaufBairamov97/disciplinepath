@@ -6,13 +6,14 @@ export type Exercise = {
   reps: string;
   rest: number;
   tempo?: string;
-  note?: string;
+  note?: string | undefined;
 };
 
 export type Session = {
   day: string;
   title: string;
   focus: string;
+  /** An estimate from the exercises, sets and rests. */
   minutes: number;
   block: string;
   exercises: Exercise[];
@@ -22,58 +23,71 @@ export type Session = {
 /* Medical adaptation                                                  */
 /* ------------------------------------------------------------------ */
 
-function swapForJoints(ex: Exercise, joints: string[]): Exercise {
+export function swapForJoints(ex: Exercise, joints: string[]): Exercise {
   const has = (j: string) => joints.some((x) => x.toLowerCase().includes(j));
   if (has("knee") && /squat|lunge|jump|split/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} → Box squat (knee-safe)`,
-      note: "Substituted: reduced knee shear, controlled depth.",
+      note: "Easier on your knees. Only go as low as feels good.",
     };
   }
-  if (has("shoulder") && /overhead|press|snatch|dip/i.test(ex.name)) {
+  if (has("shoulder") && /overhead|(?<!leg |pallof )press|snatch|dip/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} → Landmine press (shoulder-safe)`,
-      note: "Substituted: neutral grip, scapular-friendly path.",
+      note: "Easier on your shoulders.",
     };
   }
   if ((has("back") || has("hip")) && /deadlift|good morning|barbell row/i.test(ex.name)) {
     return {
       ...ex,
-      name: `${ex.name} → Chest-supported row / hip thrust`,
-      note: "Substituted: removes axial spinal loading.",
+      name: `${ex.name} → ${/row/i.test(ex.name) ? "Chest-supported row" : "Hip thrust"}`,
+      note: "Easier on your back.",
     };
   }
   if (has("wrist") && /push-up|press|clean/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} (neutral handles)`,
-      note: "Neutral grip to spare the wrist.",
+      note: "Hold handles, so your wrists stay straight.",
     };
   }
   if (has("ankle") && /jump|bound|sprint|calf/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} → Low-impact sled / bike`,
-      note: "Substituted: removes impact through the ankle.",
+      reps: "45 s easy",
+      note: "No jumping, so it is easier on your ankles.",
     };
   }
-  if (has("elbow") && /curl|pushdown|chin/i.test(ex.name)) {
+  if (has("elbow") && /(?<!leg |hamstring )curl|pushdown|chin/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} (lighter, higher reps)`,
-      note: "Tendon-friendly load, slow eccentric.",
+      note: "Use less weight, do more reps and lower slowly.",
     };
   }
   if (has("neck") && /shrug|overhead|row/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} (supported, neutral neck)`,
-      note: "Head supported, no cervical loading.",
+      note: "Rest your head and keep your neck straight.",
     };
   }
   return ex;
+}
+
+/** Two exercises can be swapped for the same safer one. It is done once. */
+function dropRepeats(exercises: Exercise[]): Exercise[] {
+  const seen = new Set<string>();
+  return exercises.filter(({ name }) => {
+    const [usual = "", swapped] = name.split(" → ");
+    const real = (swapped ?? usual).replace(/ \(.*/, "");
+    if (seen.has(real)) return false;
+    seen.add(real);
+    return true;
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -89,7 +103,6 @@ function sportBlock(sport: string): Exercise[] {
         sets: 6,
         reps: "1",
         rest: 90,
-        note: "Full recovery — quality over volume.",
       },
       { name: "Lateral bound + stick", sets: 4, reps: "4 / side", rest: 75 },
       {
@@ -97,7 +110,7 @@ function sportBlock(sport: string): Exercise[] {
         sets: 3,
         reps: "5",
         rest: 90,
-        note: "Hamstring injury insurance.",
+        note: "Helps prevent pulled hamstrings.",
       },
     ];
   }
@@ -144,7 +157,6 @@ type Split = {
   day: string;
   title: string;
   focus: string;
-  minutes: number;
   exercises: Exercise[];
 }[];
 
@@ -154,7 +166,6 @@ function fatLossSplit(): Split {
       day: "Mon",
       title: "Full body — Strength A",
       focus: "Compound strength, muscle retention",
-      minutes: 55,
       exercises: [
         { name: "Back squat", sets: 4, reps: "6", rest: 150, tempo: "3-0-1" },
         { name: "Incline dumbbell press", sets: 3, reps: "8-10", rest: 90 },
@@ -167,7 +178,6 @@ function fatLossSplit(): Split {
       day: "Tue",
       title: "Conditioning — Zone 2",
       focus: "Fat oxidation, recovery",
-      minutes: 40,
       exercises: [
         {
           name: "Zone 2 cardio (bike / incline walk)",
@@ -182,7 +192,6 @@ function fatLossSplit(): Split {
       day: "Thu",
       title: "Full body — Strength B",
       focus: "Hinge and vertical pull",
-      minutes: 55,
       exercises: [
         { name: "Romanian deadlift", sets: 4, reps: "8", rest: 120, tempo: "3-1-1" },
         { name: "Overhead press", sets: 3, reps: "8", rest: 90 },
@@ -195,7 +204,6 @@ function fatLossSplit(): Split {
       day: "Sat",
       title: "Metabolic circuit",
       focus: "Density work, high calorie burn",
-      minutes: 45,
       exercises: [
         { name: "Kettlebell swing", sets: 5, reps: "15", rest: 45 },
         { name: "Push-up", sets: 5, reps: "12-15", rest: 45 },
@@ -212,7 +220,6 @@ function muscleGainSplit(): Split {
       day: "Mon",
       title: "Push — Chest, shoulders, triceps",
       focus: "Horizontal + vertical press",
-      minutes: 65,
       exercises: [
         { name: "Barbell bench press", sets: 4, reps: "6-8", rest: 150, tempo: "3-1-1" },
         { name: "Seated dumbbell shoulder press", sets: 4, reps: "8-10", rest: 120 },
@@ -225,7 +232,6 @@ function muscleGainSplit(): Split {
       day: "Tue",
       title: "Pull — Back and biceps",
       focus: "Width and thickness",
-      minutes: 65,
       exercises: [
         { name: "Weighted pull-up", sets: 4, reps: "6-8", rest: 150 },
         { name: "Barbell row", sets: 4, reps: "8", rest: 120 },
@@ -238,7 +244,6 @@ function muscleGainSplit(): Split {
       day: "Thu",
       title: "Legs — Quad dominant",
       focus: "Quads and calves",
-      minutes: 68,
       exercises: [
         { name: "Back squat", sets: 5, reps: "6-8", rest: 180, tempo: "3-0-1" },
         { name: "Bulgarian split squat", sets: 3, reps: "10 / leg", rest: 90 },
@@ -251,7 +256,6 @@ function muscleGainSplit(): Split {
       day: "Fri",
       title: "Upper — Hypertrophy volume",
       focus: "Higher rep pump work",
-      minutes: 55,
       exercises: [
         { name: "Incline dumbbell press", sets: 4, reps: "10-12", rest: 90 },
         { name: "Lat pulldown", sets: 4, reps: "12", rest: 75 },
@@ -264,7 +268,6 @@ function muscleGainSplit(): Split {
       day: "Sat",
       title: "Legs — Posterior chain",
       focus: "Hamstrings and glutes",
-      minutes: 58,
       exercises: [
         { name: "Romanian deadlift", sets: 4, reps: "8-10", rest: 150, tempo: "3-1-1" },
         { name: "Hip thrust", sets: 4, reps: "10", rest: 90 },
@@ -281,7 +284,6 @@ function performanceSplit(): Split {
       day: "Mon",
       title: "Max strength — Lower",
       focus: "Force production",
-      minutes: 65,
       exercises: [
         { name: "Trap-bar deadlift", sets: 5, reps: "3 @ RPE 8", rest: 180 },
         { name: "Back squat", sets: 4, reps: "4", rest: 180 },
@@ -293,7 +295,6 @@ function performanceSplit(): Split {
       day: "Tue",
       title: "Power & speed",
       focus: "Rate of force development",
-      minutes: 50,
       exercises: [
         { name: "Hang power clean", sets: 5, reps: "3", rest: 150 },
         { name: "Depth jump to box", sets: 4, reps: "4", rest: 120 },
@@ -304,7 +305,6 @@ function performanceSplit(): Split {
       day: "Thu",
       title: "Max strength — Upper",
       focus: "Press and pull strength",
-      minutes: 60,
       exercises: [
         { name: "Bench press", sets: 5, reps: "4", rest: 180 },
         { name: "Weighted pull-up", sets: 4, reps: "5", rest: 150 },
@@ -316,7 +316,6 @@ function performanceSplit(): Split {
       day: "Sat",
       title: "Sport transfer",
       focus: "Competition-specific qualities",
-      minutes: 50,
       exercises: [],
     },
   ];
@@ -328,7 +327,6 @@ function recompSplit(): Split {
       day: "Mon",
       title: "Upper — Strength",
       focus: "Heavy press and pull",
-      minutes: 60,
       exercises: [
         { name: "Bench press", sets: 4, reps: "6", rest: 150 },
         { name: "Barbell row", sets: 4, reps: "8", rest: 120 },
@@ -340,7 +338,6 @@ function recompSplit(): Split {
       day: "Tue",
       title: "Lower — Strength",
       focus: "Squat pattern",
-      minutes: 60,
       exercises: [
         { name: "Back squat", sets: 4, reps: "6", rest: 150 },
         { name: "Romanian deadlift", sets: 3, reps: "8", rest: 120 },
@@ -352,7 +349,6 @@ function recompSplit(): Split {
       day: "Thu",
       title: "Upper — Hypertrophy",
       focus: "Volume and pump",
-      minutes: 55,
       exercises: [
         { name: "Incline dumbbell press", sets: 4, reps: "10-12", rest: 90 },
         { name: "Lat pulldown", sets: 4, reps: "12", rest: 75 },
@@ -364,7 +360,6 @@ function recompSplit(): Split {
       day: "Fri",
       title: "Lower + Conditioning",
       focus: "Posterior chain and intervals",
-      minutes: 55,
       exercises: [
         { name: "Hip thrust", sets: 4, reps: "10", rest: 90 },
         { name: "Walking lunge", sets: 3, reps: "10 / leg", rest: 75 },
@@ -380,7 +375,6 @@ function healthSplit(): Split {
       day: "Mon",
       title: "Full body — Foundations",
       focus: "Movement quality, basic strength",
-      minutes: 45,
       exercises: [
         { name: "Goblet squat", sets: 3, reps: "10", rest: 90 },
         { name: "Dumbbell bench press", sets: 3, reps: "10", rest: 90 },
@@ -392,7 +386,6 @@ function healthSplit(): Split {
       day: "Wed",
       title: "Cardio + mobility",
       focus: "Heart health and range of motion",
-      minutes: 40,
       exercises: [
         { name: "Brisk incline walk", sets: 1, reps: "30 min", rest: 0 },
         { name: "Hip flexor + thoracic mobility flow", sets: 2, reps: "6 min", rest: 30 },
@@ -402,7 +395,6 @@ function healthSplit(): Split {
       day: "Fri",
       title: "Full body — Foundations B",
       focus: "Hinge, push, carry",
-      minutes: 45,
       exercises: [
         { name: "Romanian deadlift", sets: 3, reps: "10", rest: 90 },
         { name: "Landmine press", sets: 3, reps: "10 / side", rest: 75 },
@@ -433,16 +425,16 @@ function splitForGoal(goal: string): Split {
 /* ------------------------------------------------------------------ */
 
 const PHASES = [
-  { name: "Week 1 — Accumulation", note: "Leave 3 reps in reserve. Own the technique." },
-  { name: "Week 2 — Progression", note: "Add 2.5-5% load or one rep per set." },
-  { name: "Week 3 — Intensification", note: "Top set to RPE 9. Back-offs stay strict." },
-  { name: "Week 4 — Deload", note: "Two-thirds of the volume, same speed. Earn the next block." },
+  { name: "Week 1", note: "Stop each set with about 3 left in you." },
+  { name: "Week 2", note: "Add a little weight, or one more rep." },
+  { name: "Week 3", note: "Make your last set the hardest. Stop with 1 left in you." },
+  { name: "Week 4", note: "Easy week with fewer sets, so your body can recover." },
 ];
 
 /** Which week of the 4-week block the user is in, from their onboarding date. */
-export function currentPhase(o: Onboarding | null) {
+export function currentPhase(o: Onboarding | null, now = new Date()) {
   if (!o?.completedAt) return { index: 0, ...PHASES[0]! };
-  const weeks = Math.floor((Date.now() - new Date(o.completedAt).getTime()) / (7 * 86_400_000));
+  const weeks = Math.floor((now.getTime() - new Date(o.completedAt).getTime()) / (7 * 86_400_000));
   const index = ((weeks % 4) + 4) % 4;
   return { index, ...PHASES[index]! };
 }
@@ -452,30 +444,123 @@ function applyProgression(ex: Exercise, phaseIndex: number): Exercise {
     return {
       ...ex,
       sets: Math.max(1, Math.round(ex.sets * 0.6)),
-      note: [ex.note, "Deload set count."].filter(Boolean).join(" "),
     };
   }
-  if (phaseIndex === 2 && ex.sets > 2) {
-    return { ...ex, note: [ex.note, "Top set to RPE 9."].filter(Boolean).join(" ") };
-  }
   return ex;
+}
+
+/* ------------------------------------------------------------------ */
+/* Training days                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Which days people train, by how many days a week they picked (3 to 5). */
+export const WEEK_DAYS: Record<number, string[]> = {
+  3: ["Mon", "Wed", "Fri"],
+  4: ["Mon", "Tue", "Thu", "Sat"],
+  5: ["Mon", "Tue", "Wed", "Fri", "Sat"],
+};
+
+/** Sessions to drop first when someone trains fewer days than the split has. */
+const DROP_FIRST = [
+  "Upper — Hypertrophy volume",
+  "Legs — Posterior chain",
+  "Conditioning — Zone 2",
+  "Power & speed",
+  "Lower + Conditioning",
+  "Cardio + mobility",
+];
+
+/** Easy days that fill the week when someone trains more days than the split has. */
+const EASY_DAYS: Split = [
+  {
+    day: "",
+    title: "Easy cardio + mobility",
+    focus: "Recovery and range of motion",
+    exercises: [
+      { name: "Zone 2 cardio (bike / incline walk)", sets: 1, reps: "25 min easy", rest: 0 },
+      { name: "Hip flexor + thoracic mobility flow", sets: 2, reps: "5 min", rest: 30 },
+    ],
+  },
+  {
+    day: "",
+    title: "Core + mobility",
+    focus: "Trunk strength and recovery",
+    exercises: [
+      { name: "Dead bug", sets: 3, reps: "10 / side", rest: 45 },
+      { name: "Pallof press", sets: 3, reps: "10 / side", rest: 45 },
+      { name: "Hip flexor + thoracic mobility flow", sets: 2, reps: "5 min", rest: 30 },
+    ],
+  },
+];
+
+/** The questionnaire keeps the answer in its notes, e.g. "Training days: 4 days". */
+function chosenDays(o: Onboarding | null): number | null {
+  const match = /Training days: (\d)/.exec(o?.otherConditions ?? "");
+  return match ? Math.min(5, Number(match[1])) : null;
+}
+
+function fitToDays(split: Split, days: number | null): Split {
+  const week = days ? WEEK_DAYS[days] : null;
+  if (!week) return split;
+  let sessions = split;
+  for (const title of DROP_FIRST) {
+    if (sessions.length <= week.length) break;
+    sessions = sessions.filter((s) => s.title !== title);
+  }
+  sessions = sessions.slice(0, week.length);
+  for (const easy of EASY_DAYS) {
+    // Midweek, so hard sessions are not back to back.
+    if (sessions.length < week.length)
+      sessions = [...sessions.slice(0, 2), easy, ...sessions.slice(2)];
+  }
+  return sessions.map((s, i) => ({ ...s, day: week[i] ?? s.day }));
 }
 
 /* ------------------------------------------------------------------ */
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
 
-export function buildPlan(o: Onboarding | null): Session[] {
+/** Walking over, loading the weight and a lighter set first. */
+const SETUP_SECONDS = 90;
+const SECONDS_PER_REP = 4;
+
+/** How long one set takes, read from its reps text. */
+function setSeconds(reps: string): number {
+  const bothSides = /side|leg|each way/.test(reps) ? 2 : 1;
+  const minutes = /(\d+) min/.exec(reps);
+  if (minutes) return Number(minutes[1]) * 60;
+  // "40 s hard / 80 s easy" counts both parts.
+  const seconds = [...reps.matchAll(/(\d+) s(?:ec)?\b/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+  if (seconds) return seconds * bothSides;
+  // A 20 m carry takes about 15 seconds, and 250 m on the rower about a minute.
+  const meters = /(\d+) m\b/.exec(reps);
+  if (meters) return Math.max(15, Number(meters[1]) / 4);
+  const count = Math.max(
+    ...(/^(\d+)(?:(?:-| to )(\d+))?/.exec(reps) ?? []).slice(1).map((n) => Number(n ?? 0)),
+  );
+  return Math.max(10, count * SECONDS_PER_REP * bothSides);
+}
+
+/** Rounded to 5 minutes, because people train at their own pace. */
+export function estimateMinutes(exercises: Pick<Exercise, "sets" | "reps" | "rest">[]): number {
+  const seconds = exercises.reduce(
+    (sum, ex) => sum + SETUP_SECONDS + ex.sets * (setSeconds(ex.reps) + ex.rest),
+    0,
+  );
+  return Math.max(5, Math.round(seconds / 300) * 5);
+}
+
+export function buildPlan(o: Onboarding | null, now = new Date()): Session[] {
   const goal = o?.goal ?? "health";
   const joints = o?.jointIssues ?? [];
   const asthma = (o?.asthma ?? "").trim().length > 0 && !/^no(ne)?$/i.test(o?.asthma ?? "");
   const lowSleep = (o?.sleepHours ?? 7) < 6;
   const beginner =
     (o?.activityLevel ?? "moderate") === "sedentary" || (o?.activityLevel ?? "") === "light";
-  const phase = currentPhase(o);
+  const phase = currentPhase(o, now);
   const sport = (o?.sport ?? "").trim();
 
-  const split = splitForGoal(goal).map((s) => ({
+  const split = fitToDays(splitForGoal(goal), chosenDays(o)).map((s) => ({
     ...s,
     exercises: s.exercises.length ? s.exercises : sportBlock(sport),
   }));
@@ -494,46 +579,56 @@ export function buildPlan(o: Onboarding | null): Session[] {
         )
       : split;
 
-  return withSport.map((s) => ({
-    ...s,
-    block: `${phase.name} — ${phase.note}`,
-    minutes: beginner ? Math.round(s.minutes * 0.85) : s.minutes,
-    exercises: s.exercises.map((raw) => {
-      let ex = applyProgression(swapForJoints(raw, joints), phase.index);
-      if (beginner && ex.sets > 3)
-        ex = {
-          ...ex,
-          sets: 3,
-          note: [ex.note, "Reduced volume: building your base first."].filter(Boolean).join(" "),
-        };
-      if (lowSleep && ex.rest > 0)
-        ex = {
-          ...ex,
-          rest: ex.rest + 15,
-          note: [ex.note, "Extra rest: sleep under 6 h."].filter(Boolean).join(" "),
-        };
-      if (asthma && /interval|sled|jump|bound|sprint|bike|row|assault/i.test(ex.name)) {
-        ex = {
-          ...ex,
-          rest: ex.rest + 30,
-          note: [ex.note, "Asthma protocol: extended rest, inhaler on hand, longer warm-up."]
-            .filter(Boolean)
-            .join(" "),
-        };
-      }
-      return ex;
-    }),
-  }));
+  return withSport.map((s) => {
+    const exercises = dropRepeats(
+      s.exercises.map((raw) => {
+        let ex = applyProgression(swapForJoints(raw, joints), phase.index);
+        if (beginner && ex.sets > 3)
+          ex = {
+            ...ex,
+            sets: 3,
+            note: [ex.note, "Fewer sets while you get started."].filter(Boolean).join(" "),
+          };
+        if (lowSleep && ex.rest > 0)
+          ex = {
+            ...ex,
+            rest: ex.rest + 15,
+            note: [ex.note, "Longer rest, because you sleep under 6 hours."]
+              .filter(Boolean)
+              .join(" "),
+          };
+        if (asthma && /interval|sled|jump|bound|sprint|bike|row|assault/i.test(ex.name)) {
+          ex = {
+            ...ex,
+            rest: ex.rest + 30,
+            note: [
+              ex.note,
+              "For your asthma: warm up longer, rest longer and keep your inhaler close.",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          };
+        }
+        return ex;
+      }),
+    );
+    return {
+      ...s,
+      block: `${phase.name}: ${phase.note}`,
+      minutes: estimateMinutes(exercises),
+      exercises,
+    };
+  });
 }
 
 export function medicalFlags(o: Onboarding | null): string[] {
   if (!o) return [];
   const out: string[] = [];
-  if (o.jointIssues?.length) out.push(`Joint care: ${o.jointIssues.join(", ")}`);
-  if (o.injuries?.trim()) out.push("Injury history logged");
-  if (o.fractures?.trim()) out.push("Fracture history logged");
-  if (o.asthma?.trim() && !/^no(ne)?$/i.test(o.asthma)) out.push("Asthma protocol active");
-  if (o.medication?.trim() && !/^no(ne)?$/i.test(o.medication)) out.push("Medication on file");
-  if ((o.sleepHours ?? 7) < 6) out.push("Low sleep — recovery adjusted");
+  if (o.jointIssues?.length) out.push(`Take care: ${o.jointIssues.join(", ")}`);
+  if (o.injuries?.trim()) out.push("Your notes on pain");
+  if (o.fractures?.trim()) out.push("Broken bones");
+  if (o.asthma?.trim() && !/^no(ne)?$/i.test(o.asthma)) out.push("Asthma");
+  if (o.medication?.trim() && !/^no(ne)?$/i.test(o.medication)) out.push("Medication");
+  if ((o.sleepHours ?? 7) < 6) out.push("Short sleep");
   return out;
 }

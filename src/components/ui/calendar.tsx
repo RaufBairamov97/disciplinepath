@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker";
 
+import { dateLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -33,8 +34,22 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) => date.toLocaleString("default", { month: "short" }),
+        formatCaption: (date) =>
+          date.toLocaleDateString(dateLocale() ?? "en-US", { month: "long", year: "numeric" }),
+        formatWeekdayName: (date) =>
+          date.toLocaleDateString(dateLocale() ?? "en-US", { weekday: "short" }).slice(0, 2),
         ...formatters,
       }}
+      {...(dateLocale() && {
+        labels: {
+          labelDayButton: (date: Date) =>
+            date.toLocaleDateString(dateLocale(), {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            }),
+        },
+      })}
       classNames={{
         root: cn("w-fit", defaultClassNames.root),
         months: cn("relative flex flex-col gap-4 md:flex-row", defaultClassNames.months),

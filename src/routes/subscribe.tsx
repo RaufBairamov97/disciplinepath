@@ -1,264 +1,300 @@
 import * as React from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CreditCard, ExternalLink, Info, Lock } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { DPMark } from "@/components/dp/motivation";
+import { z } from "zod";
 import { LoadingScreen } from "@/components/dp/app-shell";
+import { MAIN_BUTTON, SOFT_BUTTON, SplitScreen } from "@/components/dp/plain";
+import { PlanPicker } from "@/components/dp/plan-picker";
+import { useBilling } from "@/hooks/use-billing";
+import { TRIAL_DAYS } from "@/lib/dp-access";
 import { useDP } from "@/lib/dp-store";
-import { hasAccess, isTrial, trialExpired, TRIAL_DAYS, TRIAL_PROMO } from "@/lib/dp-access";
-import { cn } from "@/lib/utils";
-import { priceIdForAmount } from "@/lib/stripe-prices";
-import { createStripeCheckout, createStripePortal } from "@/lib/stripe.functions";
-import { useSubscription } from "@/hooks/use-subscription";
+import { DEFAULT_CHOICE, readJoinChoice } from "@/lib/join-choice";
+import { BOOKING_MIN, COACHING_MIN, PLAN_AMOUNTS, PLANS } from "@/lib/plans";
+import { changeStripePlan, createStripeCheckout, createStripePortal } from "@/lib/stripe.functions";
+import { dateLocale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/subscribe")({
   staticData: { sitemap: false },
+  validateSearch: z.object({
+    /** Stripe sends people back here after the card page. */
+    checkout: z.literal("success").optional().catch(undefined),
+    /** Members choosing another plan. */
+    change: z.boolean().optional().catch(undefined),
+    /** The plan to start on. */
+    plan: z
+      .number()
+      .refine((p) => PLAN_AMOUNTS.some((a) => a === p))
+      .optional()
+      .catch(undefined),
+  }),
   head: () => ({
     meta: [
-      { title: "Pay what you want — DP" },
+      { title: "Pick your plan — DP" },
       {
         name: "description",
-        content:
-          "DP is pay-what-you-want. Choose your amount, add a promo code, or skip and train for free.",
+        content: "Workouts, nutrition, coaching or full access. Start with a free week.",
       },
-      { property: "og:title", content: "Pay what you want — DP" },
+      { property: "og:title", content: "Pick your plan — DP" },
       {
         property: "og:description",
-        content: "Pay what you want, or skip for free. The work is the price.",
+        content: "Workouts, nutrition, coaching or full access. Start with a free week.",
       },
     ],
   }),
   component: SubscribePage,
 });
 
-const PRESETS = [15, 30, 45, 75];
-const RECOMMENDED = 30;
+const day = (at: string | number) =>
+  new Date(at).toLocaleDateString(dateLocale(), { month: "long", day: "numeric" });
 
 function SubscribePage() {
-  const { ready, authReady, state, setPayment } = useDP();
+  const { ready, authReady, state } = useDP();
   const navigate = useNavigate();
-  const [amount, setAmount] = React.useState<number>(RECOMMENDED);
+  const queryClient = useQueryClient();
+  const { checkout, change, plan } = Route.useSearch();
+  const awaiting = checkout === "success";
+  const billing = useBilling({ fast: awaiting });
+  const [picked, setPicked] = React.useState<number | null>(plan ?? null);
+  const [reviewing, setReviewing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const { active, subscription, refetch } = useSubscription(state.user?.id);
-  const [awaiting, setAwaiting] = React.useState(false);
 
-  React.useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("checkout") === "success") setAwaiting(true);
-  }, []);
-
-  // A real, confirmed Stripe subscription unlocks the dashboard.
-  React.useEffect(() => {
-    if (!active || !subscription || !state.user) return;
-    setPayment({
-      status: "paid",
-      amount: subscription.amount ?? amount,
-      promo: null,
-      method: "subscription",
-      at: new Date().toISOString(),
-    });
-    if (awaiting) {
-      toast.success("Payment confirmed. Welcome to DP.");
-      navigate({ to: "/dashboard" });
-    }
-  }, [active, subscription, state.user, setPayment, navigate, awaiting, amount]);
+  const signedIn = ready && authReady && state.user;
+  const access = billing.data?.access ?? 0;
 
   React.useEffect(() => {
     if (!ready || !authReady) return;
     if (!state.user) navigate({ to: "/auth" });
-    else if (hasAccess(state.client.payment) && !awaiting) navigate({ to: "/dashboard" });
-  }, [ready, authReady, state, navigate, awaiting]);
-
-  if (!ready || !authReady) return <LoadingScreen label="Loading your plan…" />;
-
-  const trialUsed = isTrial(state.client.payment);
-  const trialOver = trialExpired(state.client.payment);
-
-  const pay = async () => {
-    if (!state.user) return;
-    const priceId = priceIdForAmount(amount);
-    if (!priceId) {
-      toast.error("That amount isn't set up yet — pick one of the listed options.");
-      return;
+    else if (state.user.role === "coach") navigate({ to: "/coach" });
+    else if (access > 0 && !change) {
+      navigate({ to: state.client.onboarding ? "/dashboard" : "/onboarding", replace: true });
     }
+  }, [ready, authReady, state, access, change, navigate]);
+
+  // They picked a plan before making the account, so only the card is left.
+  React.useEffect(() => {
+    const choice = signedIn && !change ? readJoinChoice() : null;
+    if (!choice) return;
+    setPicked((now) => now ?? choice.amount);
+    if (choice.startTrial) setReviewing(true);
+  }, [signedIn, change]);
+
+  if (!signedIn || billing.isLoading || (access > 0 && !change)) {
+    return <LoadingScreen label="Loading your plan…" />;
+  }
+
+  const open = async (page: () => Promise<{ url: string }>) => {
     setBusy(true);
     try {
-      const { url } = await createStripeCheckout({ data: { priceId } });
-      window.location.assign(url);
+      window.location.assign((await page()).url);
     } catch (e) {
-      toast.error("Checkout couldn't open. Please try again.", {
+      toast.error("That page could not open.", {
         description: e instanceof Error ? e.message : undefined,
       });
       setBusy(false);
     }
   };
+  const billingPage = (label: string, main = false) => (
+    <button
+      type="button"
+      className={main ? MAIN_BUTTON : SOFT_BUTTON}
+      disabled={busy}
+      onClick={() => void open(() => createStripePortal())}
+    >
+      {busy ? "Opening…" : label}
+    </button>
+  );
 
-  const manage = async () => {
-    setBusy(true);
-    try {
-      const { url } = await createStripePortal();
-      window.location.assign(url);
-    } catch (e) {
-      toast.error("Billing portal couldn't open.", {
-        description: e instanceof Error ? e.message : undefined,
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const data = billing.data;
+  if (awaiting) {
+    return (
+      <Page title="Almost there">
+        <p role="status" className="mt-4 text-lg text-neutral-600">
+          Checking with Stripe. This takes a few seconds.
+        </p>
+      </Page>
+    );
+  }
+  if (!data || data.status === "unknown") {
+    return (
+      <Page title="Pick your plan">
+        <p role="alert" className="mt-4 text-lg text-neutral-600">
+          Payments can&apos;t be reached right now. Try again in a minute.
+        </p>
+        <Bottom>
+          <button type="button" className={MAIN_BUTTON} onClick={() => void billing.refetch()}>
+            Try again
+          </button>
+        </Bottom>
+      </Page>
+    );
+  }
+  if (data.status === "problem") {
+    return (
+      <Page title="Your card didn't work">
+        <p className="mt-4 text-lg text-neutral-600">
+          Add a new card and everything opens again. Nothing you saved is lost.
+        </p>
+        <Bottom>{billingPage("Fix my card", true)}</Bottom>
+      </Page>
+    );
+  }
 
+  const hasPlan = data.status === "active" || data.status === "trialing";
+  const current = hasPlan ? data.amount : access;
+  const amount = picked ?? (current || DEFAULT_CHOICE.amount);
+
+  if (hasPlan) {
+    const saveChange = async () => {
+      setBusy(true);
+      try {
+        await changeStripePlan({ data: { amount } });
+        await queryClient.invalidateQueries({ queryKey: ["my", "billing"] });
+        toast.success("Your plan is changed.");
+        navigate({ to: "/dashboard" });
+      } catch (e) {
+        toast.error("Your plan was not changed.", {
+          description: e instanceof Error ? e.message : undefined,
+        });
+        setBusy(false);
+      }
+    };
+    return (
+      <Page title="Change your plan" back={<BackLink />}>
+        <div className="mt-6">
+          <PlanPicker amount={amount} onPick={setPicked} />
+        </div>
+        <p className="mt-4 text-center text-neutral-600" aria-live="polite">
+          {data.ending
+            ? `Your plan ends on ${day(data.periodEnd ?? Date.now())}. Keep it under Manage billing to change it.`
+            : amount === data.amount
+              ? "This is your plan now."
+              : data.status === "trialing"
+                ? `Nothing today. $${amount} a month from ${day(data.periodEnd ?? Date.now())}.`
+                : amount > data.amount
+                  ? "You pay the difference for the rest of this month today."
+                  : "The difference comes off your next bill."}
+        </p>
+        <Bottom>
+          <button
+            type="button"
+            className={MAIN_BUTTON}
+            disabled={busy || data.ending || amount === data.amount}
+            onClick={() => void saveChange()}
+          >
+            {busy ? "One moment…" : `Change to $${amount} a month`}
+          </button>
+          {billingPage("Manage billing")}
+        </Bottom>
+      </Page>
+    );
+  }
+
+  if (!reviewing) {
+    return (
+      <Page
+        title={data.canTry ? "Pick your plan" : "Welcome back"}
+        back={change ? <BackLink /> : undefined}
+      >
+        <div className="mt-6">
+          <PlanPicker amount={amount} onPick={setPicked} />
+        </div>
+        <p className="mt-4 text-center text-neutral-600">
+          {data.canTry ? `Per month, after ${TRIAL_DAYS} free days` : "Per month. Cancel any time."}
+        </p>
+        <Bottom>
+          <button type="button" className={MAIN_BUTTON} onClick={() => setReviewing(true)}>
+            Next
+          </button>
+        </Bottom>
+      </Page>
+    );
+  }
+
+  const name = PLANS.find((p) => p.amount === amount)?.name;
+  const firstBill = day(Date.now() + TRIAL_DAYS * 86_400_000);
   return (
-    <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-4 py-8">
-        <div className="flex items-center gap-3">
-          <DPMark />
-          <h1 className="dp-display text-2xl font-black uppercase tracking-tight">
-            Pay what you want
-          </h1>
-        </div>
-
-        <div className="dp-grain mt-6 border border-foreground bg-foreground p-6 text-background sm:p-8">
-          <p className="dp-display text-xl font-black leading-snug sm:text-2xl">
-            I only get paid by you being disciplined. That's my motive. Cuz I need you to get to
-            your goal.
-          </p>
-        </div>
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
-          <div className="border border-border bg-card p-5 sm:p-6">
-            <p className="dp-kicker">Choose your contribution</p>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {PRESETS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => {
-                    setAmount(p);
-                  }}
-                  className={cn(
-                    "border p-4 text-left transition-colors",
-                    amount === p
-                      ? "border-foreground bg-surface"
-                      : "border-border hover:border-muted-foreground",
-                  )}
-                >
-                  <p className="dp-display text-2xl font-black">${p}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {p === RECOMMENDED ? "Recommended minimum" : "per month"}
-                  </p>
-                </button>
-              ))}
-            </div>
-
-            <p className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
-              <Lock className="h-3.5 w-3.5" /> Secure Stripe checkout — card, Apple Pay and Google
-              Pay. Promo codes can be entered at checkout. Cancel anytime.
-            </p>
-            {awaiting && (
-              <Alert className="mt-5">
-                <Info className="h-4 w-4" />
-                <AlertTitle>Confirming your payment…</AlertTitle>
-                <AlertDescription>
-                  This usually takes a few seconds. Your dashboard unlocks automatically.
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="dp-kicker">You pay</p>
-                <p className="dp-display text-3xl font-black">
-                  ${amount.toFixed(2)}
-                  <span className="ml-2 text-sm font-medium text-muted-foreground">/ month</span>
-                </p>
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setPayment({
-                      status: "skipped",
-                      amount: 0,
-                      promo: null,
-                      method: "skipped",
-                      at: new Date().toISOString(),
-                    });
-                    toast.message("Skipped for free. Same programme, same standards.");
-                    navigate({ to: "/dashboard" });
-                  }}
-                >
-                  Skip for free
-                </Button>
-                {active && !awaiting ? (
-                  <Button variant="outline" disabled={busy} onClick={() => void manage()}>
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    Manage billing
-                  </Button>
-                ) : (
-                  <Button className="h-11 px-6 font-bold" disabled={busy || awaiting} onClick={() => void pay()}>
-                    <CreditCard className="mr-2 h-4 w-4" />
-                    {busy ? "Opening checkout…" : "Subscribe securely"}
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {trialOver && (
-              <Alert>
-                <Lock className="h-4 w-4" />
-                <AlertTitle>Your 7-day trial has ended</AlertTitle>
-                <AlertDescription>
-                  Choose a contribution to keep your programme, check-ins and coach access.
-                </AlertDescription>
-              </Alert>
-            )}
-            {!trialUsed && (
-            <div className="border border-border bg-card p-5">
-              <p className="dp-kicker">Try it first</p>
-              <p className="dp-display mt-2 text-lg font-black uppercase tracking-tight">
-                7 days free trial
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Full programme, full check-ins, no card. Decide what it's worth after the first
-                week.
-              </p>
-              <Button
-                variant="outline"
-                className="mt-4 h-11 w-full font-bold"
-                onClick={() => {
-                  // A started trial counts as an active (paid-status) subscription,
-                  // so the funnel completes and the dashboard unlocks immediately.
-                  setPayment({
-                    status: "paid",
-                    amount: 0,
-                    promo: TRIAL_PROMO,
-                    method: "7-day free trial",
-                    at: new Date().toISOString(),
-                  });
-                  toast.success("7-day free trial started. Dashboard unlocked.", {
-                    description: `Trial ends ${new Date(Date.now() + TRIAL_DAYS * 86_400_000).toLocaleDateString()}.`,
-                  });
-                  navigate({ to: "/dashboard" });
-                }}
-              >
-                Start 7 days free
-              </Button>
-            </div>
-            )}
-
-            <div className="border border-border bg-card p-5 text-sm text-muted-foreground">
-              <p className="dp-kicker">Why pay what you want</p>
-              <p className="mt-2">
-                Money should never be the reason you stop training. Pay what the coaching is worth
-                to you now, change it later, or skip it and prove it with your check-ins.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Page title={data.canTry ? `${TRIAL_DAYS} days free` : (name ?? "")}>
+      <dl className="mt-6 divide-y divide-neutral-200 text-lg">
+        <Row name="Today" value={data.canTry ? "$0" : `$${amount}`} strong />
+        {data.canTry && <Row name={firstBill} value={`$${amount}`} strong />}
+        <Row name={data.canTry ? (name ?? "") : "After that"} value={`$${amount} every month`} />
+      </dl>
+      <p className="mt-5 text-neutral-600">
+        {data.canTry
+          ? `Your card is charged $${amount} on ${firstBill}, then every month until you cancel. Cancel before ${firstBill} and you pay nothing.`
+          : `Your card is charged $${amount} today, then every month until you cancel.`}
+        {data.canTry &&
+          amount >= COACHING_MIN &&
+          (amount >= BOOKING_MIN
+            ? " Coaching and in-person sessions open after the free week."
+            : " Coaching opens after the free week.")}
+      </p>
+      <Bottom>
+        <button
+          type="button"
+          className={MAIN_BUTTON}
+          disabled={busy}
+          onClick={() => void open(() => createStripeCheckout({ data: { amount } }))}
+        >
+          {busy ? "Opening…" : data.canTry ? "Add card and start" : "Add card and pay"}
+        </button>
+        <button
+          type="button"
+          className={SOFT_BUTTON}
+          disabled={busy}
+          onClick={() => setReviewing(false)}
+        >
+          Change plan
+        </button>
+        <p className="text-center text-sm text-neutral-600">
+          The card page is by Stripe. We never see your card.{" "}
+          <Link to="/terms" className="underline underline-offset-4">
+            Terms
+          </Link>
+        </p>
+      </Bottom>
+    </Page>
   );
 }
+
+function Page({
+  title,
+  back,
+  children,
+}: {
+  title: string;
+  back?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <SplitScreen brandBar>
+      {back}
+      <div className="flex flex-1 flex-col lg:justify-center">
+        <h1 className="dp-wide text-3xl xl:text-4xl">{title}</h1>
+        {children}
+      </div>
+    </SplitScreen>
+  );
+}
+
+const BackLink = () => (
+  <Link
+    to="/dashboard"
+    className="-ml-2 mb-3 flex min-h-11 items-center gap-1 self-start pr-3 font-semibold"
+  >
+    <ChevronLeft className="size-5" aria-hidden /> Back
+  </Link>
+);
+
+const Bottom = ({ children }: { children: React.ReactNode }) => (
+  <div className="mt-auto grid gap-3 pt-8 lg:mt-0">{children}</div>
+);
+
+const Row = ({ name, value, strong }: { name: string; value: string; strong?: boolean }) => (
+  <div className={strong ? "flex justify-between py-4 font-bold" : "flex justify-between py-4"}>
+    <dt>{name}</dt>
+    <dd>{value}</dd>
+  </div>
+);

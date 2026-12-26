@@ -26,8 +26,8 @@ export type Onboarding = {
   completedAt: string;
 };
 
-export const WAIVER_VERSION = "2026.08-v1";
-export const HEALTH_CONSENT_VERSION = "2026.08-v1";
+export const WAIVER_VERSION = "2026.12-v2";
+export const HEALTH_CONSENT_VERSION = "2026.12-v2";
 
 export type Waiver = {
   agreed: boolean;
@@ -129,6 +129,9 @@ export type ClientState = {
   messages: Message[];
   dmEnabled: boolean;
   workoutNote: string;
+  /** Meals they picked instead of the app's own choice. */
+  mealChoices: Record<string, string>;
+  /** The dates of the finished workouts, like "2026-12-28". */
   completedWorkouts: string[];
   healthConsent: Consent | null;
   audit: AuditEvent[];
@@ -150,6 +153,7 @@ export const emptyClientState: ClientState = {
   messages: [],
   dmEnabled: true,
   workoutNote: "",
+  mealChoices: {},
   completedWorkouts: [],
   healthConsent: null,
   audit: [],

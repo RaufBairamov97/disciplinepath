@@ -5,6 +5,7 @@ import { AppError } from "@/lib/api/app-error";
 import { authenticateToken } from "@/lib/api/auth.server";
 import { withApi } from "@/lib/api/handler.server";
 import { messagePayload, requireConversation, type MessageRow } from "@/lib/api/messaging.server";
+import { notify } from "@/lib/api/push.server";
 import { bearerToken, userScopedClient } from "@/lib/api/supabase.server";
 import { validateBody } from "@/lib/api/validate";
 
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/api/v1/messages/send")({
         const client = userScopedClient(bearerToken(request));
 
         // RLS already restricts visibility; this gives a clean 404 instead of an insert error.
-        await requireConversation(client, body.conversationId);
+        const conversation = await requireConversation(client, body.conversationId);
 
         const { data, error } = await client
           .from("messages")
@@ -37,6 +38,11 @@ export const Route = createFileRoute("/api/v1/messages/send")({
 
         if (error || !data)
           throw AppError.internal("Could not send the message", error ?? undefined);
+        const byCoach = conversation.coach_id === user.id;
+        await notify(byCoach ? conversation.client_id : conversation.coach_id, {
+          kind: "message",
+          from: byCoach ? "coach" : "client",
+        });
         return Response.json(
           { success: true, data: messagePayload(data as MessageRow) },
           { status: 201 },

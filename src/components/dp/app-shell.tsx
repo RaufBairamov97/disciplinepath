@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Apple,
   CalendarCheck,
+  CalendarPlus,
   Dumbbell,
   Home,
   LogOut,
@@ -19,36 +20,30 @@ import { hasAccess } from "@/lib/dp-access";
 import { cn } from "@/lib/utils";
 import { DPMark, MotivationSplash } from "./motivation";
 import { DPErrorBoundary } from "./error-boundary";
-import { useT } from "@/lib/i18n";
 
-/** Ellim-style primary tabs: four destinations, nothing else competing. */
 const CLIENT_TABS = [
-  { to: "/dashboard", label: "Today", icon: Home },
-  { to: "/workouts", label: "Train", icon: Dumbbell },
-  { to: "/nutrition", label: "Eat", icon: Apple },
-  { to: "/messages", label: "Coach", icon: MessageSquare },
+  { to: "/dashboard", label: "Home", icon: Home },
+  { to: "/workouts", label: "Workout", icon: Dumbbell },
+  { to: "/nutrition", label: "Food", icon: Apple },
+  { to: "/messages", label: "Chat", icon: MessageSquare },
 ] as const;
 
 const COACH_TABS = [
-  { to: "/coach", label: "Clients", icon: Users },
-  { to: "/coach", hash: "check-ins", label: "Check-ins", icon: CalendarCheck },
-  { to: "/messages", label: "Messages", icon: MessageSquare },
-  { to: "/privacy", label: "Privacy", icon: ShieldCheck },
+  { to: "/coach", label: "Home", icon: Home },
+  { to: "/clients", label: "Clients", icon: Users },
+  { to: "/bookings", label: "Bookings", icon: CalendarPlus },
+  { to: "/messages", label: "Chat", icon: MessageSquare },
 ] as const;
 
 const CLIENT_NAV = [
-  { to: "/dashboard", label: "Today", icon: Home },
-  { to: "/workouts", label: "Train", icon: Dumbbell },
-  { to: "/nutrition", label: "Eat", icon: Apple },
-  { to: "/messages", label: "Coach", icon: MessageSquare },
-  { to: "/checkins", label: "Check-ins", icon: CalendarCheck },
+  ...CLIENT_TABS,
+  { to: "/checkins", label: "Check-in", icon: CalendarCheck },
+  { to: "/bookings", label: "Book", icon: CalendarPlus },
   { to: "/privacy", label: "Privacy & data", icon: ShieldCheck },
 ] as const;
 
 const COACH_NAV = [
-  { to: "/coach", label: "Clients", icon: Users },
-  { to: "/coach", hash: "check-ins", label: "Check-ins", icon: CalendarCheck },
-  { to: "/messages", label: "Client messages", icon: MessageSquare },
+  ...COACH_TABS,
   { to: "/privacy", label: "Privacy & data", icon: ShieldCheck },
 ] as const;
 
@@ -61,23 +56,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const funnelComplete = isCoach || hasAccess(state.client.payment);
   const nav = isCoach ? COACH_NAV : funnelComplete ? CLIENT_NAV : [];
   const tabs = isCoach ? COACH_TABS : CLIENT_TABS;
-  const t = useT();
 
   const links = (onClick?: () => void) =>
     nav.map((n) => (
       <Link
-        key={`${n.to}-${"hash" in n ? n.hash : ""}`}
+        key={n.to}
         to={n.to}
-        {...("hash" in n ? { hash: n.hash } : {})}
         onClick={onClick}
         className={cn(
           "flex min-h-11 items-center px-3 py-2 text-sm font-medium transition-colors",
           pathname === n.to
-            ? "border-b-2 border-foreground text-foreground"
-            : "border-b-2 border-transparent text-muted-foreground hover:text-foreground",
+            ? "border-b-2 border-gold text-gold"
+            : "border-b-2 border-transparent text-neutral-300 hover:text-white",
         )}
       >
-        {t(n.label)}
+        {n.label}
       </Link>
     ));
 
@@ -87,9 +80,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const active = pathname === n.to;
       return (
         <Link
-          key={`${n.to}-${"hash" in n ? n.hash : ""}`}
+          key={n.to}
           to={n.to}
-          {...("hash" in n ? { hash: n.hash } : {})}
           onClick={onClick}
           className={cn(
             "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
@@ -99,33 +91,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         >
           <Icon className="h-4 w-4 shrink-0" />
-          {t(n.label)}
+          {n.label}
         </Link>
       );
     });
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-40 bg-black text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Link to="/dashboard" className="flex items-center gap-2">
-            <DPMark />
-            <span className="dp-display text-sm font-black uppercase tracking-[0.2em]">
-              {isCoach ? "DP Coach" : "DP"}
-            </span>
+          <Link to={isCoach ? "/coach" : "/dashboard"} className="flex items-center gap-2">
+            <span className="dp-wide text-2xl uppercase text-gold">Discipline</span>
+            {isCoach && <span className="text-sm text-white">Coach</span>}
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex">{links()}</nav>
+          <nav className="hidden items-center gap-1 lg:flex">{links()}</nav>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">
+            <span translate="no" className="hidden text-xs text-neutral-300 lg:inline">
               {state.user?.name}
             </span>
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11"
-              aria-label={t("Settings")}
+              className="h-11 w-11 hover:bg-white/10 hover:text-white"
+              aria-label="Settings"
               onClick={() => navigate({ to: "/settings" })}
             >
               <Settings className="h-4 w-4" />
@@ -133,31 +123,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button
               variant="ghost"
               size="sm"
-              className="min-h-11 px-2.5 sm:px-3"
-              aria-label={t("Log out")}
+              className="min-h-11 px-2.5 hover:bg-white/10 hover:text-white sm:px-3"
+              aria-label="Log out"
               onClick={() => {
                 signOut();
                 navigate({ to: "/auth" });
               }}
             >
               <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("Log out")}</span>
+              <span className="hidden sm:inline">Log out</span>
             </Button>
             <Sheet>
               <SheetTrigger asChild>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
-                  className="h-11 w-11 md:hidden"
-                  aria-label={t("Open menu")}
+                  className="h-11 w-11 hover:bg-white/10 hover:text-white lg:hidden"
+                  aria-label="Open menu"
                 >
                   <Menu className="h-4 w-4" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-72">
-                <SheetTitle className="px-4 pt-4 text-base font-semibold">
-                  {t("DP Navigation")}
-                </SheetTitle>
+                <SheetTitle className="px-4 pt-4 text-base font-semibold">DP Navigation</SheetTitle>
                 <div className="mt-4 flex flex-col gap-1 px-3">{drawerLinks()}</div>
               </SheetContent>
             </Sheet>
@@ -165,21 +153,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main id="dp-main" className="mx-auto max-w-6xl px-4 py-6 pb-28 md:pb-6">
+      <main id="dp-main" className="mx-auto max-w-6xl px-4 py-6 pb-28 lg:pb-6">
         <DPErrorBoundary>{children}</DPErrorBoundary>
       </main>
 
-      <footer className="mt-12 border-t border-border py-6 pb-24 md:pb-6">
+      <footer className="mt-12 border-t border-border py-6 pb-24 lg:pb-6">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-muted-foreground">
           <p className="dp-kicker">DP · DISC · DISCIP · SD</p>
-          <p>{t("DP is coaching guidance, not medical care.")}</p>
-          <p>{t("Copyright ©2026 DP. All rights reserved.")}</p>
+          <p>DP is coaching guidance, not medical care.</p>
+          <p>Copyright ©2026 DP. All rights reserved.</p>
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             <Link to="/terms" className="underline underline-offset-2 hover:text-foreground">
-              {t("Terms of Service")}
+              Terms of Service
             </Link>
             <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">
-              {t("Privacy Policy")}
+              Privacy Policy
             </Link>
           </p>
         </div>
@@ -188,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {nav.length > 0 && (
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur lg:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
           <div className="mx-auto grid max-w-md grid-cols-4">
@@ -197,16 +185,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               const active = pathname === tab.to;
               return (
                 <Link
-                  key={`${tab.to}-${"hash" in tab ? tab.hash : ""}`}
+                  key={tab.to}
                   to={tab.to}
-                  {...("hash" in tab ? { hash: tab.hash } : {})}
                   className={cn(
                     "flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors",
                     active ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  <Icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_rgba(255,255,255,0.25)]")} />
-                  {t(tab.label)}
+                  <Icon className="h-5 w-5" />
+                  {tab.label}
                 </Link>
               );
             })}
@@ -224,6 +211,7 @@ export function useDPGate(
   const { ready, authReady, state } = useDP();
   const navigate = useNavigate();
   const { requireRole, requireFunnel = true } = opts;
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   // authReady: the signed-in session and the account's stored assessment have
   // finished loading. Without it, a returning user on a fresh device is
   // bounced to /auth before hydration completes.
@@ -243,8 +231,14 @@ export function useDPGate(
       const c = state.client;
       // Payment (or the trial) unlocks the app; unpaid clients go to subscribe.
       if (!hasAccess(c.payment)) navigate({ to: "/subscribe" });
+      // Nobody trains before they answer the health questions and sign. Their
+      // own data and settings stay open.
+      else if (pathname !== "/settings" && pathname !== "/privacy") {
+        if (!c.onboarding) navigate({ to: "/onboarding" });
+        else if (!c.waiver) navigate({ to: "/waiver" });
+      }
     }
-  }, [settled, state, navigate, requireRole, requireFunnel]);
+  }, [settled, state, navigate, requireRole, requireFunnel, pathname]);
 
   return { ready: settled, state, allowed: settled && !!state.user };
 }
