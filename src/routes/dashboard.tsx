@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
 import { BadgesModal } from "@/components/dp/badges-modal";
 import { CoachAssignedCard } from "@/components/dp/coach-plan-editor";
-import { HomeRow, HomeTile, PhotoCard } from "@/components/dp/home-parts";
+import { CouldNotLoad, HomeRow, HomeTile, PhotoCard } from "@/components/dp/home-parts";
 import { SOFT_BUTTON } from "@/components/dp/plain";
 import { FIRST_PHOTO, photosForWeek } from "@/components/dp/sport-photos";
 import { useAuth } from "@/lib/auth-context";
@@ -21,10 +21,10 @@ import { formatDay, formatTime, isOpen, useBookings } from "@/lib/bookings";
 import { useCheckIns, usePlanAccess } from "@/lib/coaching";
 import { isTrial, trialDaysLeft } from "@/lib/dp-access";
 import { todayKey, useDP } from "@/lib/dp-store";
-import { buildPlan } from "@/lib/dp-workouts";
 import { badgeById } from "@/lib/gamification";
 import { BOOKING_MIN, COACHING_MIN, NUTRITION_MIN } from "@/lib/plans";
-import { DAY_NAMES, isDone, nextSession } from "@/lib/training-week";
+import { DAY_NAMES, isDone } from "@/lib/training-week";
+import { useMyWorkouts } from "@/lib/use-coach-plan";
 import { useFinishWorkout } from "@/lib/use-finish-workout";
 import { useUnreadMessages } from "@/lib/use-messaging";
 import { useStreak } from "@/lib/use-streak";
@@ -60,12 +60,14 @@ function ClientHome() {
   const bookings = useBookings(user?.id);
   const unread = useUnreadMessages(user?.id).data ?? 0;
 
-  if (!ready || !allowed) return <LoadingScreen />;
+  const workouts = useMyWorkouts();
+
+  if (!ready || !allowed || workouts.status === "loading") return <LoadingScreen />;
 
   const c = state.client;
   const now = new Date();
-  const plan = buildPlan(c.onboarding);
-  const next = nextSession(plan, now);
+  const plan = workouts.status === "ready" ? workouts.plan : [];
+  const next = workouts.status === "ready" ? workouts.next : null;
   const session = next?.session;
   // "Max strength — Lower" is a big name with a small one.
   const [name, kind] = session?.title.split(" — ") ?? [];
@@ -121,6 +123,8 @@ function ClientHome() {
               button="Start"
               link={{ to: "/onboarding" }}
             />
+          ) : workouts.status === "failed" ? (
+            <CouldNotLoad onRetry={workouts.retry} />
           ) : (
             next &&
             session && (

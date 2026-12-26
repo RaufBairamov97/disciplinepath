@@ -1,8 +1,11 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  Apple,
   CalendarCheck,
+  Dumbbell,
   Flame,
   MessageSquare,
   Trash2,
@@ -356,6 +359,10 @@ export function CoachClients({ openClientId }: { openClientId?: string | undefin
               </div>
             </div>
 
+            <nav aria-label={`${selected.name}'s plan`} className="grid gap-3 sm:grid-cols-2">
+              <PlanLink clientId={selected.id} show="workouts" icon={Dumbbell} name="Workouts" />
+              <PlanLink clientId={selected.id} show="meals" icon={Apple} name="Meals" />
+            </nav>
             <ClientSignedForm clientId={selected.id} />
             <ClientHealth
               key={`health-${selected.id}`}
@@ -487,6 +494,30 @@ export function CoachClients({ openClientId }: { openClientId?: string | undefin
         )}
       </div>
     </div>
+  );
+}
+
+function PlanLink({
+  clientId,
+  show,
+  icon: Icon,
+  name,
+}: {
+  clientId: string;
+  show: "workouts" | "meals";
+  icon: React.ElementType;
+  name: string;
+}) {
+  return (
+    <Link
+      to="/plan"
+      search={{ client: clientId, show }}
+      className="flex items-center gap-4 rounded-3xl bg-black p-5 text-gold hover:opacity-90"
+    >
+      <Icon className="h-7 w-7 shrink-0" aria-hidden />
+      <span className="flex-1 text-lg font-bold">{name}</span>
+      <span className="font-semibold">Change</span>
+    </Link>
   );
 }
 

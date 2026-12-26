@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -7,11 +7,11 @@ import { LoadingScreen, useDPGate } from "@/components/dp/app-shell";
 import { MAIN_BUTTON, SOFT_BUTTON } from "@/components/dp/plain";
 import { usePlanAccess } from "@/lib/coaching";
 import { useDP } from "@/lib/dp-store";
-import { buildPlan } from "@/lib/dp-workouts";
 import { showExercises, type ShownExercise } from "@/lib/exercise-guide";
 import { badgeById } from "@/lib/gamification";
 import { COACHING_MIN } from "@/lib/plans";
-import { dateInWeek, nextSession } from "@/lib/training-week";
+import { dateInWeek } from "@/lib/training-week";
+import { useMyWorkouts } from "@/lib/use-coach-plan";
 import { useFinishWorkout } from "@/lib/use-finish-workout";
 import { cn } from "@/lib/utils";
 import { loadProgress, saveProgress, type WorkoutProgress } from "@/lib/workout-session-cache";
@@ -35,11 +35,14 @@ function SessionPage() {
   const { ready, allowed } = useDPGate({ requireRole: "client" });
   const { state } = useDP();
   const { day } = Route.useSearch();
-  if (!ready || !allowed || !state.user) return <LoadingScreen />;
+  const workouts = useMyWorkouts();
+  if (!ready || !allowed || !state.user || workouts.status === "loading") return <LoadingScreen />;
 
-  const plan = buildPlan(state.client.onboarding);
-  const session = plan.find((s) => s.day === day) ?? nextSession(plan)?.session;
-  if (!session) return <LoadingScreen />;
+  const session =
+    workouts.status === "ready"
+      ? (workouts.plan.find((s) => s.day === day) ?? workouts.plan[0])
+      : undefined;
+  if (!session) return <Navigate to="/workouts" replace />;
   return (
     <Workout
       key={session.day}
@@ -53,12 +56,14 @@ function SessionPage() {
 function Workout({
   userId,
   day,
-  exercises,
+  exercises: current,
 }: {
   userId: string;
   day: string;
   exercises: ShownExercise[];
 }) {
+  // The coach can change the plan at any time. A workout that started stays as it was.
+  const [exercises] = React.useState(current);
   const [progress, setProgress] = React.useState<WorkoutProgress>(() => {
     const date = dateInWeek(day);
     const saved = loadProgress(userId, date);

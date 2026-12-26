@@ -6,7 +6,7 @@ export type Exercise = {
   reps: string;
   rest: number;
   tempo?: string;
-  note?: string;
+  note?: string | undefined;
 };
 
 export type Session = {
@@ -23,7 +23,7 @@ export type Session = {
 /* Medical adaptation                                                  */
 /* ------------------------------------------------------------------ */
 
-function swapForJoints(ex: Exercise, joints: string[]): Exercise {
+export function swapForJoints(ex: Exercise, joints: string[]): Exercise {
   const has = (j: string) => joints.some((x) => x.toLowerCase().includes(j));
   if (has("knee") && /squat|lunge|jump|split/i.test(ex.name)) {
     return {
@@ -432,9 +432,9 @@ const PHASES = [
 ];
 
 /** Which week of the 4-week block the user is in, from their onboarding date. */
-export function currentPhase(o: Onboarding | null) {
+export function currentPhase(o: Onboarding | null, now = new Date()) {
   if (!o?.completedAt) return { index: 0, ...PHASES[0]! };
-  const weeks = Math.floor((Date.now() - new Date(o.completedAt).getTime()) / (7 * 86_400_000));
+  const weeks = Math.floor((now.getTime() - new Date(o.completedAt).getTime()) / (7 * 86_400_000));
   const index = ((weeks % 4) + 4) % 4;
   return { index, ...PHASES[index]! };
 }
@@ -530,19 +530,19 @@ function setSeconds(reps: string): number {
   const minutes = /(\d+) min/.exec(reps);
   if (minutes) return Number(minutes[1]) * 60;
   // "40 s hard / 80 s easy" counts both parts.
-  const seconds = [...reps.matchAll(/(\d+) s\b/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+  const seconds = [...reps.matchAll(/(\d+) s(?:ec)?\b/g)].reduce((sum, m) => sum + Number(m[1]), 0);
   if (seconds) return seconds * bothSides;
   // A 20 m carry takes about 15 seconds, and 250 m on the rower about a minute.
   const meters = /(\d+) m\b/.exec(reps);
   if (meters) return Math.max(15, Number(meters[1]) / 4);
   const count = Math.max(
-    ...(/^(\d+)(?:-(\d+))?/.exec(reps) ?? []).slice(1).map((n) => Number(n ?? 0)),
+    ...(/^(\d+)(?:(?:-| to )(\d+))?/.exec(reps) ?? []).slice(1).map((n) => Number(n ?? 0)),
   );
   return Math.max(10, count * SECONDS_PER_REP * bothSides);
 }
 
 /** Rounded to 5 minutes, because people train at their own pace. */
-function estimateMinutes(exercises: Exercise[]): number {
+export function estimateMinutes(exercises: Pick<Exercise, "sets" | "reps" | "rest">[]): number {
   const seconds = exercises.reduce(
     (sum, ex) => sum + SETUP_SECONDS + ex.sets * (setSeconds(ex.reps) + ex.rest),
     0,
@@ -550,14 +550,14 @@ function estimateMinutes(exercises: Exercise[]): number {
   return Math.max(5, Math.round(seconds / 300) * 5);
 }
 
-export function buildPlan(o: Onboarding | null): Session[] {
+export function buildPlan(o: Onboarding | null, now = new Date()): Session[] {
   const goal = o?.goal ?? "health";
   const joints = o?.jointIssues ?? [];
   const asthma = (o?.asthma ?? "").trim().length > 0 && !/^no(ne)?$/i.test(o?.asthma ?? "");
   const lowSleep = (o?.sleepHours ?? 7) < 6;
   const beginner =
     (o?.activityLevel ?? "moderate") === "sedentary" || (o?.activityLevel ?? "") === "light";
-  const phase = currentPhase(o);
+  const phase = currentPhase(o, now);
   const sport = (o?.sport ?? "").trim();
 
   const split = fitToDays(splitForGoal(goal), chosenDays(o)).map((s) => ({

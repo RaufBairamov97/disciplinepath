@@ -24,7 +24,10 @@ import { NUTRITION_MIN } from "@/lib/plans";
 import type { Allergies } from "@/lib/allergies";
 import { DEFAULT_SUPPLEMENTS } from "@/lib/dp-demo";
 
-import { allergiesOf, buildGroceryList, buildMealPlan, type PlannedMeal } from "@/lib/meal-plan";
+import { mealsOnDay, type CoachMeals } from "@/lib/coach-plan";
+import { useMyCoachPlan } from "@/lib/use-coach-plan";
+import { CouldNotLoad } from "@/components/dp/home-parts";
+import { allergiesOf, buildGroceryList, type PlannedMeal } from "@/lib/meal-plan";
 import type { MacroTargets, Onboarding } from "@/lib/dp-types";
 export const Route = createFileRoute("/nutrition")({
   staticData: { sitemap: false },
@@ -138,7 +141,9 @@ function NutritionPage() {
 
   const access = usePlanAccess(NUTRITION_MIN);
 
-  if (!ready || !allowed || access.isLoading) return <LoadingScreen />;
+  const coachPlan = useMyCoachPlan();
+
+  if (!ready || !allowed || access.isLoading || coachPlan.isLoading) return <LoadingScreen />;
   if (access.data === false) {
     return (
       <AppShell>
@@ -257,8 +262,10 @@ function NutritionPage() {
           </div>
 
           <div className="space-y-4">
-            {macros && (
+            {!coachPlan.data && <CouldNotLoad onRetry={coachPlan.retry} />}
+            {macros && coachPlan.data && (
               <MealPlanCard
+                coachMeals={coachPlan.data.meals}
                 macros={macros}
                 onboarding={c.onboarding}
                 onLog={(m) => {
@@ -521,7 +528,7 @@ function NutritionPage() {
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** Says what was left out, or why there is no meal plan. */
-function AllergyNote({ allergies }: { allergies: Allergies }) {
+function AllergyNote({ allergies, hasMeals }: { allergies: Allergies; hasMeals: boolean }) {
   if (allergies.names.length === 0 && !allergies.unclear) return null;
   return (
     <div className="mt-4 rounded-2xl bg-black p-4 text-white">
@@ -533,7 +540,9 @@ function AllergyNote({ allergies }: { allergies: Allergies }) {
           : `Left out: ${allergies.names.join(", ")}`}
       </p>
       <p className="mt-1 text-sm">
-        {allergies.unclear
+        {allergies.unclear && hasMeals
+          ? "We can't check every food for that. Your coach made these meals, so read every label."
+          : allergies.unclear
           ? "We can't check every food for that, so we don't suggest meals. Pick your own and read every label."
           : "Labels change. Always read them before you eat."}
       </p>
@@ -547,17 +556,22 @@ function AllergyNote({ allergies }: { allergies: Allergies }) {
 }
 
 function MealPlanCard({
+  coachMeals,
   macros,
   onboarding,
   onLog,
 }: {
+  coachMeals: CoachMeals;
   macros: MacroTargets;
   onboarding: Onboarding | null;
   onLog: (m: PlannedMeal) => void;
 }) {
   const [day, setDay] = React.useState(() => new Date().getDay());
   const allergies = React.useMemo(() => allergiesOf(onboarding), [onboarding]);
-  const plan = React.useMemo(() => buildMealPlan(macros, onboarding, day), [macros, onboarding, day]);
+  const plan = React.useMemo(
+    () => mealsOnDay(coachMeals, macros, onboarding, day),
+    [coachMeals, macros, onboarding, day],
+  );
   const total = plan.reduce(
     (a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein, carbs: a.carbs + m.carbs, fat: a.fat + m.fat }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0 },
@@ -568,7 +582,7 @@ function MealPlanCard({
         <div>
           <p className="dp-kicker">Your meal plan</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Built from your assessment · target {macros.kcal} kcal · P {macros.protein}g · C{" "}
+            {coachMeals.days || coachMeals.targets ? "Changed by your coach" : "Built from your answers"} · target {macros.kcal} kcal · P {macros.protein}g · C{" "}
             {macros.carbs}g · F {macros.fat}g
           </p>
         </div>
@@ -585,10 +599,10 @@ function MealPlanCard({
           </SelectContent>
         </Select>
       </div>
-      <AllergyNote allergies={allergies} />
+      <AllergyNote allergies={allergies} hasMeals={plan.length > 0} />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {plan.map((m) => (
-          <div key={m.slot} className="flex flex-col border border-border p-4">
+        {plan.map((m, i) => (
+          <div key={`${m.slot}-${i}`} className="flex flex-col border border-border p-4">
             <p className="dp-kicker">{m.slot}</p>
             <p className="dp-display mt-1 text-base font-bold uppercase">{m.title}</p>
             <ul className="mt-2 flex-1 space-y-1 text-sm">
@@ -599,7 +613,7 @@ function MealPlanCard({
                 </li>
               ))}
             </ul>
-            <details className="mt-3 text-sm">
+            {m.steps.length > 0 && <details className="mt-3 text-sm">
               <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider">
                 Recipe
               </summary>
@@ -608,7 +622,7 @@ function MealPlanCard({
                   <li key={st}>{st}</li>
                 ))}
               </ol>
-            </details>
+            </details>}
             <p className="mt-3 text-xs text-muted-foreground">
               {m.kcal} kcal · P {m.protein}g · C {m.carbs}g · F {m.fat}g
             </p>
@@ -621,7 +635,7 @@ function MealPlanCard({
       <p className="mt-3 text-xs text-muted-foreground">
         Plan total: {total.kcal} kcal · P {total.protein}g · C {total.carbs}g · F {total.fat}g
       </p>
-      <GroceryList macros={macros} onboarding={onboarding} day={day} />
+      <GroceryList coachMeals={coachMeals} macros={macros} onboarding={onboarding} day={day} />
     </div>
   );
 }
@@ -634,10 +648,12 @@ const fmtQty = (q: number, unit: string) =>
       : `${q}${/^(g|ml)$/.test(unit) ? "" : " "}${unit}`;
 
 function GroceryList({
+  coachMeals,
   macros,
   onboarding,
   day,
 }: {
+  coachMeals: CoachMeals;
   macros: MacroTargets;
   onboarding: Onboarding | null;
   day: number;
@@ -645,8 +661,10 @@ function GroceryList({
   const [scope, setScope] = React.useState<"week" | "day">("week");
   const [checked, setChecked] = React.useState<Set<string>>(new Set());
   const list = React.useMemo(
-    () => buildGroceryList(macros, onboarding, scope === "week" ? undefined : [day]),
-    [macros, onboarding, scope, day],
+    () => buildGroceryList(macros, onboarding, scope === "week" ? undefined : [day], (d) =>
+        mealsOnDay(coachMeals, macros, onboarding, d),
+      ),
+    [coachMeals, macros, onboarding, scope, day],
   );
   const copy = async () => {
     const text = list.map((g) => `- ${g.name}: ${fmtQty(g.qty, g.unit)}`).join("\n");

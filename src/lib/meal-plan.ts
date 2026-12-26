@@ -128,8 +128,9 @@ const DINNER: Template[] = [
 ];
 
 export type PlannedItem = { name: string; amount: string; qty: number; unit: string };
+export const MEAL_SLOTS = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 export type PlannedMeal = {
-  slot: "Breakfast" | "Lunch" | "Snack" | "Dinner";
+  slot: (typeof MEAL_SLOTS)[number];
   title: string;
   steps: string[];
   items: PlannedItem[];
@@ -240,8 +241,26 @@ const ALL_FOODS = [...new Set(ALL_MEALS.flatMap(foodsIn))];
 export const allergiesOf = (onboarding: Onboarding | null): Allergies =>
   readAllergies(onboarding?.otherConditions, ALL_FOODS);
 
-const MEAT_OR_FISH = /chicken|turkey|beef|salmon|fish/i;
-const FROM_ANIMALS = /egg|yogurt|whey|cheese|parmesan|milk|honey/i;
+const MEAT_OR_FISH = /chicken|turkey|beef|salmon|fish|meat|pork|bacon|\bham\b|sausage|steak|lamb|veal|duck|\bcod\b|tuna|trout|sardine|anchov|shrimp|prawn|crab|lobster/i;
+const FROM_ANIMALS = /\beggs?\b|yogurt|whey|casein|cheese|parmesan|milk|honey|\bbutter\b|\bcream\b/i;
+
+const dietOf = (onboarding: Onboarding | null) =>
+  /Diet style: ([^·\n]+)/.exec(onboarding?.otherConditions ?? "")?.[1]?.trim();
+
+const breaksDiet = (diet: string | undefined, food: string) =>
+  ((diet === "Vegetarian" || diet === "Vegan") && MEAT_OR_FISH.test(food)) ||
+  (diet === "Vegan" && FROM_ANIMALS.test(food));
+
+/** What is wrong with foods a coach typed. They can be any food, not only the app's. */
+export function foodProblems(onboarding: Onboarding | null, foods: string[]) {
+  const allergies = readAllergies(onboarding?.otherConditions, [...ALL_FOODS, ...foods]);
+  const diet = dietOf(onboarding);
+  return {
+    allergic: foods.filter((food) => allergies.blocks(food)),
+    notInDiet: foods.filter((food) => breaksDiet(diet, food)),
+    diet,
+  };
+}
 
 /**
  * One day of meals. Foods the person is allergic to or does not eat are never
@@ -254,13 +273,12 @@ export function buildMealPlan(
 ): PlannedMeal[] {
   const allergies = allergiesOf(onboarding);
   if (allergies.unclear) return [];
-  const diet = /Diet style: ([^·\n]+)/.exec(onboarding?.otherConditions ?? "")?.[1]?.trim();
+  const diet = dietOf(onboarding);
   const isFine = (t: Template) =>
     foodsIn(t).every(
       (food) =>
         !allergies.blocks(food) &&
-        !((diet === "Vegetarian" || diet === "Vegan") && MEAT_OR_FISH.test(food)) &&
-        !(diet === "Vegan" && FROM_ANIMALS.test(food)),
+        !breaksDiet(diet, food),
     );
   const meals: PlannedMeal[] = [];
   const add = (slot: PlannedMeal["slot"], list: Template[], offset: number) => {
@@ -281,10 +299,11 @@ export function buildGroceryList(
   macros: MacroTargets,
   onboarding: Onboarding | null,
   days: number[] = [0, 1, 2, 3, 4, 5, 6],
+  mealsOn = (day: number) => buildMealPlan(macros, onboarding, day),
 ): GroceryItem[] {
   const map = new Map<string, GroceryItem>();
   for (const d of days)
-    for (const meal of buildMealPlan(macros, onboarding, d))
+    for (const meal of mealsOn(d))
       for (const it of meal.items) {
         const key = `${it.name}|${it.unit}`;
         const cur = map.get(key);

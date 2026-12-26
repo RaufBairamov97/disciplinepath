@@ -2,13 +2,13 @@ import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, ChevronDown } from "lucide-react";
 import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
-import { PhotoCard } from "@/components/dp/home-parts";
+import { CouldNotLoad, PhotoCard } from "@/components/dp/home-parts";
 import { Choice, MAIN_BUTTON } from "@/components/dp/plain";
 import { FIRST_PHOTO, photosForWeek } from "@/components/dp/sport-photos";
 import { useDP } from "@/lib/dp-store";
-import { buildPlan } from "@/lib/dp-workouts";
 import { showExercises, type ShownExercise } from "@/lib/exercise-guide";
-import { DAY_NAMES, isDone, nextSession } from "@/lib/training-week";
+import { DAY_NAMES, isDone } from "@/lib/training-week";
+import { useMyWorkouts } from "@/lib/use-coach-plan";
 
 export const Route = createFileRoute("/workouts")({
   staticData: { sitemap: false },
@@ -26,15 +26,31 @@ export const Route = createFileRoute("/workouts")({
 function WorkoutsPage() {
   const { ready, allowed } = useDPGate({ requireRole: "client" });
   const { state } = useDP();
+  const workouts = useMyWorkouts();
   const [picked, setPicked] = React.useState<string | null>(null);
 
   if (!ready || !allowed) return <LoadingScreen />;
 
   const c = state.client;
-  const plan = buildPlan(c.onboarding);
-  const next = nextSession(plan);
-  const session = plan.find((s) => s.day === picked) ?? next?.session ?? plan[0];
-  if (!session) return <LoadingScreen />;
+  if (workouts.status === "loading") return <LoadingScreen />;
+  if (workouts.status === "failed") {
+    return (
+      <AppShell>
+        <h1 className="dp-wide text-3xl">Workout</h1>
+        <CouldNotLoad onRetry={workouts.retry} />
+      </AppShell>
+    );
+  }
+  const { plan, next, byCoach } = workouts;
+  const session = plan.find((s) => s.day === (picked ?? next?.session.day)) ?? plan[0];
+  if (!session) {
+    return (
+      <AppShell>
+        <h1 className="dp-wide text-3xl">Workout</h1>
+        <p className="mt-4 text-lg">Your coach gave you this week off.</p>
+      </AppShell>
+    );
+  }
 
   const [name, kind] = session.title.split(" — ");
   const exercises = showExercises(session.exercises);
@@ -83,7 +99,9 @@ function WorkoutsPage() {
               <ExerciseRow key={`${session.day}-${i}`} number={i + 1} exercise={ex} />
             ))}
           </ul>
-          <p className="mt-4 text-muted-foreground">{session.block}</p>
+          <p className="mt-4 text-muted-foreground">
+            {byCoach ? "Changed by your coach for you." : session.block}
+          </p>
           <Link
             to="/session"
             search={{ day: session.day }}

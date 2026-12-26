@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRight, Lock, type LucideIcon } from "lucide-react";
+import { MAIN_BUTTON } from "@/components/dp/plain";
 import { cn } from "@/lib/utils";
 
 export function PhotoCard({
@@ -90,5 +91,16 @@ export function HomeRow({
       {children}
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </button>
+  );
+}
+
+export function CouldNotLoad({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="mt-6 rounded-3xl bg-muted p-6">
+      <p className="text-lg font-semibold">Your plan could not load. Check your internet.</p>
+      <button type="button" className={`${MAIN_BUTTON} mt-4 sm:max-w-60`} onClick={onRetry}>
+        Try again
+      </button>
+    </div>
   );
 }

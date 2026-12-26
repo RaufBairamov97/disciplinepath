@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { DPProvider } from "../lib/dp-store";
 import { Toaster } from "@/components/ui/sonner";
 import { BillingSync } from "@/hooks/use-billing";
+import { CoachTargetsSync } from "@/lib/use-coach-plan";
 import { PageTranslator } from "@/components/dp/page-translator";
 import { ThemeProvider } from "@/lib/theme";
 import { AuthProvider } from "@/lib/auth-context";
@@ -146,6 +147,7 @@ function RootComponent() {
               <Outlet />
             </DPErrorBoundary>
             <BillingSync />
+            <CoachTargetsSync />
             <Toaster position="top-center" />
             <PageTranslator />
           </DPProvider>

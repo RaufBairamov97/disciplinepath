@@ -21,6 +21,7 @@ import { Route as DemoRouteImport } from './routes/demo'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as NutritionRouteImport } from './routes/nutrition'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PlanRouteImport } from './routes/plan'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProgramFitRouteImport } from './routes/program-fit'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -110,6 +111,11 @@ const NutritionRoute = NutritionRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanRoute = PlanRouteImport.update({
+  id: '/plan',
+  path: '/plan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -281,6 +287,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof MessagesRoute
   '/nutrition': typeof NutritionRoute
   '/onboarding': typeof OnboardingRoute
+  '/plan': typeof PlanRoute
   '/privacy': typeof PrivacyRoute
   '/program-fit': typeof ProgramFitRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -325,6 +332,7 @@ export interface FileRoutesByTo {
   '/messages': typeof MessagesRoute
   '/nutrition': typeof NutritionRoute
   '/onboarding': typeof OnboardingRoute
+  '/plan': typeof PlanRoute
   '/privacy': typeof PrivacyRoute
   '/program-fit': typeof ProgramFitRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -370,6 +378,7 @@ export interface FileRoutesById {
   '/messages': typeof MessagesRoute
   '/nutrition': typeof NutritionRoute
   '/onboarding': typeof OnboardingRoute
+  '/plan': typeof PlanRoute
   '/privacy': typeof PrivacyRoute
   '/program-fit': typeof ProgramFitRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -416,6 +425,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/nutrition'
     | '/onboarding'
+    | '/plan'
     | '/privacy'
     | '/program-fit'
     | '/reset-password'
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/nutrition'
     | '/onboarding'
+    | '/plan'
     | '/privacy'
     | '/program-fit'
     | '/reset-password'
@@ -504,6 +515,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/nutrition'
     | '/onboarding'
+    | '/plan'
     | '/privacy'
     | '/program-fit'
     | '/reset-password'
@@ -549,6 +561,7 @@ export interface RootRouteChildren {
   MessagesRoute: typeof MessagesRoute
   NutritionRoute: typeof NutritionRoute
   OnboardingRoute: typeof OnboardingRoute
+  PlanRoute: typeof PlanRoute
   PrivacyRoute: typeof PrivacyRoute
   ProgramFitRoute: typeof ProgramFitRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -665,6 +678,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plan': {
+      id: '/plan'
+      path: '/plan'
+      fullPath: '/plan'
+      preLoaderRoute: typeof PlanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -893,6 +913,7 @@ const rootRouteChildren: RootRouteChildren = {
   MessagesRoute: MessagesRoute,
   NutritionRoute: NutritionRoute,
   OnboardingRoute: OnboardingRoute,
+  PlanRoute: PlanRoute,
   PrivacyRoute: PrivacyRoute,
   ProgramFitRoute: ProgramFitRoute,
   ResetPasswordRoute: ResetPasswordRoute,

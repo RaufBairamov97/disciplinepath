@@ -14,16 +14,6 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
-
-export type WorkoutDay = { day: string; title: string; exercises: string };
-export type NutritionPlan = {
-  kcal?: number;
-  protein?: number;
-  carbs?: number;
-  fat?: number;
-  meals?: string;
-};
 
 const WEEKDAYS = [
   "Sunday",
@@ -59,17 +49,15 @@ export function CoachPlanEditor({
   clientName: string;
 }) {
   const qc = useQueryClient();
-  const [days, setDays] = React.useState<WorkoutDay[]>([]);
-  const [nutrition, setNutrition] = React.useState<NutritionPlan>({});
   const [notes, setNotes] = React.useState("");
   const [ev, setEv] = React.useState({ title: "", kind: "session", starts_at: "", notes: "" });
 
   const plan = useQuery({
-    queryKey: ["coach", "plan", clientId],
+    queryKey: ["coach", "notes", clientId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("client_plans")
-        .select("*")
+        .select("coach_notes")
         .eq("client_id", clientId)
         .maybeSingle();
       if (error) throw error;
@@ -90,8 +78,6 @@ export function CoachPlanEditor({
   });
 
   React.useEffect(() => {
-    setDays((plan.data?.workout_plan as WorkoutDay[] | undefined) ?? []);
-    setNutrition((plan.data?.nutrition_plan as NutritionPlan | undefined) ?? {});
     setNotes(plan.data?.coach_notes ?? "");
   }, [plan.data, clientId]);
 
@@ -101,15 +87,13 @@ export function CoachPlanEditor({
       const { error } = await supabase.from("client_plans").upsert({
         client_id: clientId,
         updated_by: u.user?.id ?? null,
-        workout_plan: days as unknown as Json,
-        nutrition_plan: nutrition as unknown as Json,
         coach_notes: notes,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success(`Plan saved for ${clientName}`);
-      void qc.invalidateQueries({ queryKey: ["coach", "plan", clientId] });
+      toast.success(`Notes saved for ${clientName}`);
+      void qc.invalidateQueries({ queryKey: ["coach", "notes", clientId] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -141,94 +125,21 @@ export function CoachPlanEditor({
     void qc.invalidateQueries({ queryKey: ["coach", "schedule", clientId] });
   };
 
-  const setDay = (i: number, patch: Partial<WorkoutDay>) =>
-    setDays((d) => d.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const num = (v: string) => (v === "" ? undefined : Number(v));
-
   if (plan.isLoading) return <p className="text-sm text-muted-foreground">Loading plan…</p>;
 
   return (
     <div className="space-y-4">
       <section className="border border-border bg-card p-5">
-        <div className="flex items-center justify-between">
-          <p className="dp-kicker">Workout routine</p>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setDays((d) => [...d, { day: "Monday", title: "", exercises: "" }])}
-          >
-            <Plus className="mr-1 h-4 w-4" /> Add day
-          </Button>
-        </div>
-        {days.length === 0 && (
-          <p className="mt-3 text-sm text-muted-foreground">No custom routine yet.</p>
-        )}
-        <div className="mt-3 space-y-3">
-          {days.map((d, i) => (
-            <div key={i} className="space-y-2 border border-border bg-surface p-3">
-              <div className="flex gap-2">
-                <Input
-                  className="w-32"
-                  value={d.day}
-                  onChange={(e) => setDay(i, { day: e.target.value })}
-                  placeholder="Day"
-                />
-                <Input
-                  value={d.title}
-                  onChange={(e) => setDay(i, { title: e.target.value })}
-                  placeholder="Focus, e.g. Lower body"
-                />
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="Remove day"
-                  onClick={() => setDays((x) => x.filter((_, j) => j !== i))}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-              <Textarea
-                rows={3}
-                value={d.exercises}
-                onChange={(e) => setDay(i, { exercises: e.target.value })}
-                placeholder={"One exercise per line, e.g.\nBack squat 4×6\nRomanian deadlift 3×8"}
-              />
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="border border-border bg-card p-5">
-        <p className="dp-kicker">Nutrition plan</p>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {(["kcal", "protein", "carbs", "fat"] as const).map((k) => (
-            <div key={k} className="space-y-1">
-              <Label className="text-xs capitalize">{k === "kcal" ? "Calories" : `${k} (g)`}</Label>
-              <Input
-                type="number"
-                min={0}
-                value={nutrition[k] ?? ""}
-                onChange={(e) => setNutrition((n) => ({ ...n, [k]: num(e.target.value) }))}
-              />
-            </div>
-          ))}
-        </div>
+        <Label htmlFor="coach-notes">Notes to client</Label>
         <Textarea
-          className="mt-3"
-          rows={3}
-          value={nutrition.meals ?? ""}
-          onChange={(e) => setNutrition((n) => ({ ...n, meals: e.target.value }))}
-          placeholder="Meal guidance, e.g. 4 meals, 40g protein each…"
-        />
-        <Label className="mt-4 block text-xs">Notes to client</Label>
-        <Textarea
-          className="mt-1"
+          id="coach-notes"
+          className="mt-2"
           rows={2}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
         <Button className="mt-4 font-bold" disabled={save.isPending} onClick={() => save.mutate()}>
-          {save.isPending ? "Saving…" : "Save routine & nutrition"}
+          {save.isPending ? "Saving…" : "Save notes"}
         </Button>
       </section>
 
@@ -332,7 +243,11 @@ export function CoachAssignedCard() {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return null;
       const [p, s] = await Promise.all([
-        supabase.from("client_plans").select("*").eq("client_id", u.user.id).maybeSingle(),
+        supabase
+          .from("client_plans")
+          .select("coach_notes")
+          .eq("client_id", u.user.id)
+          .maybeSingle(),
         supabase
           .from("client_schedule")
           .select("*")
@@ -346,34 +261,11 @@ export function CoachAssignedCard() {
     refetchInterval: 60_000,
   });
   const plan = q.data?.plan;
-  const days = (plan?.workout_plan as WorkoutDay[] | undefined) ?? [];
-  const n = (plan?.nutrition_plan as NutritionPlan | undefined) ?? {};
-  if (!q.data || (!plan && q.data.schedule.length === 0)) return null;
+  if (!q.data || (!plan?.coach_notes && q.data.schedule.length === 0)) return null;
   return (
     <section className="border border-border bg-card p-5">
       <p className="dp-kicker">From your coach</p>
       {plan?.coach_notes && <p className="mt-2 text-sm">{plan.coach_notes}</p>}
-      {days.length > 0 && (
-        <ul className="mt-3 space-y-2">
-          {days.map((d, i) => (
-            <li key={i} className="text-sm">
-              <span className="font-medium">
-                {d.day}
-                {d.title ? ` · ${d.title}` : ""}
-              </span>
-              <p className="whitespace-pre-line text-xs text-muted-foreground">{d.exercises}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {n.kcal && (
-        <p className="mt-3 text-sm">
-          {n.kcal} kcal{n.protein ? ` · ${n.protein}g P` : ""}
-          {n.carbs ? ` · ${n.carbs}g C` : ""}
-          {n.fat ? ` · ${n.fat}g F` : ""}
-          {n.meals && <span className="block text-xs text-muted-foreground">{n.meals}</span>}
-        </p>
-      )}
       {q.data.schedule.length > 0 && (
         <ul className="mt-3 space-y-1 text-xs">
           {q.data.schedule.map((s) => (

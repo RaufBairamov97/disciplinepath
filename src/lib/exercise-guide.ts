@@ -114,7 +114,11 @@ const SHORT_NAMES: [RegExp, string][] = [
 const shorten = (name: string) => {
   const plain = name
     .replace(/^Finisher: (.)/, (_, first: string) => first.toUpperCase())
-    .replace(/ \([^)]*\)$/, "")
+    // Only what the app adds itself. A coach can write "Squat (slow)".
+    .replace(
+      / \((knee-safe|shoulder-safe|neutral handles|lighter, higher reps|supported, neutral neck)\)$/,
+      "",
+    )
     .trim();
   return SHORT_NAMES.find(([match]) => match.test(plain))?.[1] ?? plain;
 };
@@ -138,9 +142,65 @@ function amount({ sets, reps }: Exercise) {
   return `${sets} sets of ${each}`;
 }
 
+/** For the coach to pick from. */
+export const EXERCISE_NAMES = [
+  "Back squat",
+  "Goblet squat",
+  "Box squat",
+  "Bulgarian split squat",
+  "Walking lunge",
+  "Leg press",
+  "Leg extension",
+  "Leg curl",
+  "Nordic hamstring curl",
+  "Hip thrust",
+  "Back extension",
+  "Romanian deadlift",
+  "Trap-bar deadlift",
+  "Kettlebell swing",
+  "Standing calf raise",
+  "Barbell bench press",
+  "Dumbbell bench press",
+  "Incline dumbbell press",
+  "Push-up",
+  "Cable fly",
+  "Overhead press",
+  "Seated dumbbell shoulder press",
+  "Landmine press",
+  "Cable lateral raise",
+  "Lat pulldown",
+  "Pull-up",
+  "Barbell row",
+  "Chest-supported row",
+  "Face pull",
+  "Incline curl",
+  "Hammer curl",
+  "Rope pushdown",
+  "Overhead triceps extension",
+  "Shoulder external rotation",
+  "Plank",
+  "Copenhagen plank",
+  "Dead bug",
+  "Pallof press",
+  "Hanging knee raise",
+  "Cable rotational chop",
+  "Farmer carry",
+  "Sled push",
+  "Med-ball slam",
+  "Box jump",
+  "20 m sprints",
+  "Rower intervals",
+  "Bike intervals",
+  "Easy bike",
+  "Brisk incline walk",
+  "Hip and back stretches",
+];
+
 export type ShownExercise = {
   name: string;
+  /** "3 sets of 10". */
   amount: string;
+  reps: string;
   sets: number;
   rest: number;
   tip: string;
@@ -162,6 +222,7 @@ export function showExercises(exercises: Exercise[]): ShownExercise[] {
     return {
       name,
       amount: amount(ex),
+      reps: ex.reps === "1" ? "1" : plainReps(ex.reps),
       sets: ex.sets,
       rest: ex.rest,
       tip: guide?.tip ?? GENERAL_TIP,
