@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
 import { BadgesModal } from "@/components/dp/badges-modal";
-import { CoachAssignedCard } from "@/components/dp/coach-plan-editor";
+import { CoachAssignedCard } from "@/components/dp/coach-note-card";
 import { CouldNotLoad, HomeRow, HomeTile, PhotoCard } from "@/components/dp/home-parts";
 import { SOFT_BUTTON } from "@/components/dp/plain";
 import { FIRST_PHOTO, photosForWeek } from "@/components/dp/sport-photos";

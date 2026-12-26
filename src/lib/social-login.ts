@@ -1,12 +1,13 @@
 /** Google and Apple login. On Lovable it goes through Lovable, anywhere else straight to Supabase. */
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
+import { SOCIAL_SETTING } from "@/lib/host";
 
 const PROVIDERS = ["google", "apple"] as const;
 export type SocialProvider = (typeof PROVIDERS)[number];
 
-/** Set outside Lovable: the providers that are switched on in Supabase, like "google,apple". */
-const switchedOn = import.meta.env["VITE_SOCIAL_LOGINS"] as string | undefined;
+/** Outside Lovable: the providers that are switched on in Supabase, like "google,apple". */
+const switchedOn = SOCIAL_SETTING;
 
 export const SOCIAL_LOGINS: readonly SocialProvider[] =
   switchedOn === undefined

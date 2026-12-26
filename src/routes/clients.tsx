@@ -11,13 +11,12 @@ export const Route = createFileRoute("/clients")({
       { title: "Clients — DP" },
       {
         name: "description",
-        content:
-          "DP coach console: client roster, compliance, check-in review queue, weight trends, macro overrides and plan updates.",
+        content: "Your clients, their plans, health answers, check-ins and progress.",
       },
       { property: "og:title", content: "Clients — DP" },
       {
         property: "og:description",
-        content: "Roster, review queue, weight trends and macro overrides.",
+        content: "Your clients, their plans, health answers, check-ins and progress.",
       },
     ],
   }),
@@ -32,9 +31,8 @@ function ClientsPage() {
 
   return (
     <AppShell>
-      <h1 className="dp-wide text-3xl">Clients</h1>
-      <div className="mt-6">
-        <CoachClients key={client} openClientId={client} />
+      <div className="mx-auto max-w-2xl">
+        <CoachClients openClientId={client} />
       </div>
     </AppShell>
   );

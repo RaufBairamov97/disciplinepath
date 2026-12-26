@@ -1,10 +1,10 @@
-/** Coach console panels: a client's health answers and weekly check-ins. */
+/** On a client's page: their health answers, signed form and weekly check-ins. */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, FileText } from "lucide-react";
+import { ClipboardCheck, FileText, HeartPulse } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { FILE_ROW, Folder } from "@/components/dp/folder";
+import { MAIN_BUTTON, PLAIN_TEXTAREA } from "@/components/dp/plain";
 import {
   Dialog,
   DialogContent,
@@ -12,8 +12,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useCheckIns, useReviewCheckIn, type SharedCheckIn } from "@/lib/coaching";
 import { supabase } from "@/integrations/supabase/client";
 import { WaiverText } from "@/components/dp/waiver-terms";
@@ -23,7 +21,9 @@ import { ratingLabel } from "@/lib/ratings";
 import { formatWeight } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
-export function ClientHealth({ clientId, clientName }: { clientId: string; clientName: string }) {
+const said = (text: string) => (/^\s*(no(ne)?)?\s*$/i.test(text) ? "" : text.trim());
+
+export function ClientHealth({ clientId }: { clientId: string }) {
   const health = useQuery({
     queryKey: ["coach", "health", clientId],
     queryFn: async () => {
@@ -40,60 +40,76 @@ export function ClientHealth({ clientId, clientName }: { clientId: string; clien
   });
 
   const h = health.data;
+  const allergies = /^Allergies: (.+)$/m.exec(h?.other_conditions ?? "")?.[1] ?? "";
   const rows = h
     ? [
-        {
-          label: "Food allergies",
-          value: /^Allergies: (.+)$/m.exec(h.other_conditions)?.[1] ?? "",
-        },
-        { label: "In their words", value: h.injuries },
+        { label: "Food allergies", value: allergies },
         { label: "Joints", value: h.joint_issues.join(", ") },
-        { label: "Broken bones", value: h.fractures },
-        { label: "Asthma", value: h.asthma },
-        { label: "Medication", value: h.medication },
-        { label: "Answers", value: h.other_conditions },
-      ]
+        { label: "Pain, in their words", value: said(h.injuries) },
+        { label: "Broken bones", value: said(h.fractures) },
+        { label: "Asthma", value: said(h.asthma) },
+        { label: "Medication", value: said(h.medication) },
+      ].filter((row) => row.value)
     : [];
+  // The other answers come as "Training days: 4 days · Stress: Low".
+  const answers = (h?.other_conditions ?? "")
+    .replace(/^Allergies: .+$/m, "")
+    .split("·")
+    .map((text) => text.trim())
+    .filter(Boolean);
+  const problems = rows.map((row) =>
+    row.label === "Joints" || row.label === "Food allergies"
+      ? row.value
+      : row.label.replace(", in their words", ""),
+  );
 
   return (
-    <section className="border border-border bg-card p-5">
-      <p className="flex items-center gap-2">
-        <AlertTriangle className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-        <span className="dp-kicker">Health · {clientName}</span>
-      </p>
-      {health.isLoading ? (
-        <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
-      ) : health.isError ? (
-        <p className="mt-3 text-sm text-muted-foreground">Health answers could not load.</p>
+    <Folder
+      icon={HeartPulse}
+      name="Health"
+      marked={problems.length > 0}
+      detail={
+        health.isLoading
+          ? "Loading…"
+          : health.isError
+            ? "It could not load. Refresh to try again."
+            : !h
+              ? "Not shared with you"
+              : problems.join(", ") || "No problems"
+      }
+    >
+      {health.isError ? (
+        <p>It could not load. Check your internet and refresh.</p>
       ) : !h ? (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Not shared with you. Either they have no coaching plan, or they have not agreed to share
-          their health answers with a coach. Ask them before you plan any training.
+        <p>
+          They have no coaching plan, or did not agree to share their answers. Ask them before you
+          plan any training.
         </p>
       ) : (
         <>
-          <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+          <dl className="space-y-3">
             {rows.map((row) => (
               <div key={row.label}>
-                <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {row.label}
-                </dt>
-                <dd className="mt-0.5 whitespace-pre-line break-words">
-                  {row.value.trim() || "Nothing reported"}
-                </dd>
+                <dt className="text-muted-foreground">{row.label}</dt>
+                <dd className="whitespace-pre-line break-words font-semibold">{row.value}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-[11px] text-muted-foreground">
-            Updated {new Date(h.updated_at).toLocaleDateString()}
+          {answers.length > 0 && (
+            <ul className="mt-5 space-y-1 border-t border-border pt-4">
+              {answers.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-4 text-sm text-muted-foreground">
+            Answered {new Date(h.updated_at).toLocaleDateString()}
           </p>
         </>
       )}
-    </section>
+    </Folder>
   );
 }
-
-const FILE_ROW = "flex w-full items-center gap-4 rounded-3xl bg-muted p-5 text-left";
 
 /** Proof that the client signed. Closed like a file until the coach opens it. */
 export function ClientSignedForm({ clientId }: { clientId: string }) {
@@ -155,48 +171,57 @@ export function ClientSignedForm({ clientId }: { clientId: string }) {
   );
 }
 
-export function ClientCheckIns({ clientId, clientName }: { clientId: string; clientName: string }) {
+export function ClientCheckIns({ clientId, waiting }: { clientId: string; waiting: number }) {
   const checkIns = useCheckIns(clientId);
+  const last = checkIns.data?.[0];
   return (
-    <section className="border border-border bg-card p-5">
-      <p className="dp-kicker">Weekly check-ins · {clientName}</p>
-      {checkIns.isLoading ? (
-        <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
-      ) : checkIns.isError ? (
-        <p className="mt-3 text-sm text-muted-foreground">Check-ins could not load.</p>
-      ) : checkIns.data!.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">No check-ins from this client yet.</p>
+    <Folder
+      icon={ClipboardCheck}
+      name="Check-ins"
+      marked={waiting > 0}
+      detail={
+        waiting > 0
+          ? `${waiting} to answer`
+          : checkIns.isLoading
+            ? "Loading…"
+            : last
+              ? `Last one ${dayOf(last.day)}, ${formatWeight(last.weight)}`
+              : "None yet"
+      }
+    >
+      {checkIns.isError ? (
+        <p>They could not load. Check your internet and refresh.</p>
+      ) : !checkIns.data?.length ? (
+        <p>They have not sent one yet.</p>
       ) : (
-        <ul className="mt-4 space-y-3">
-          {checkIns.data!.map((checkIn) => (
+        <ul className="space-y-3">
+          {checkIns.data.map((checkIn) => (
             <CheckInReview key={checkIn.id} checkIn={checkIn} clientId={clientId} />
           ))}
         </ul>
       )}
-    </section>
+    </Folder>
   );
 }
+
+/** "2026-12-28" is a day, not a moment, so it is read in local time. */
+const dayOf = (day: string) =>
+  new Date(`${day}T00:00`).toLocaleDateString([], { month: "long", day: "numeric" });
 
 function CheckInReview({ checkIn, clientId }: { checkIn: SharedCheckIn; clientId: string }) {
   const review = useReviewCheckIn(clientId);
   const [reply, setReply] = React.useState("");
-  const replyId = `reply-${checkIn.id}`;
 
   return (
-    <li className="border border-border bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium">
-          {checkIn.day} · {formatWeight(checkIn.weight)}
-        </p>
-        <Badge variant={checkIn.reviewed_at ? "secondary" : "default"}>
-          {checkIn.reviewed_at ? "Reviewed" : "To review"}
-        </Badge>
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Energy {ratingLabel(checkIn.energy)} · Hunger {ratingLabel(checkIn.hunger)} · Recovery{" "}
+    <li className="rounded-2xl bg-background p-4">
+      <p className="text-lg font-bold">
+        {dayOf(checkIn.day)}, {formatWeight(checkIn.weight)}
+      </p>
+      <p className="mt-1 text-muted-foreground">
+        Energy {ratingLabel(checkIn.energy)}, hunger {ratingLabel(checkIn.hunger)}, recovery{" "}
         {ratingLabel(checkIn.recovery)}
       </p>
-      {checkIn.notes && <p className="mt-3 whitespace-pre-line text-sm">{checkIn.notes}</p>}
+      {checkIn.notes && <p className="mt-3 whitespace-pre-line break-words">{checkIn.notes}</p>}
       {checkIn.photoUrls.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {checkIn.photoUrls.map((url, i) => (
@@ -204,7 +229,7 @@ function CheckInReview({ checkIn, clientId }: { checkIn: SharedCheckIn; clientId
               <img
                 src={url}
                 alt={`Progress photo ${i + 1} from ${checkIn.day}`}
-                className="h-32 w-24 border border-border object-cover"
+                className="h-36 w-28 rounded-2xl object-cover"
               />
             </a>
           ))}
@@ -214,40 +239,36 @@ function CheckInReview({ checkIn, clientId }: { checkIn: SharedCheckIn; clientId
         <p className="mt-2 text-xs text-muted-foreground">Some photos could not load.</p>
       )}
       {checkIn.reviewed_at ? (
-        checkIn.coach_reply && (
-          <p className="mt-3 whitespace-pre-line border-l-2 border-foreground pl-3 text-sm">
-            {checkIn.coach_reply}
-          </p>
-        )
+        <p className="mt-3 whitespace-pre-line break-words text-muted-foreground">
+          {checkIn.coach_reply ? `You: ${checkIn.coach_reply}` : "Seen"}
+        </p>
       ) : (
-        <div className="mt-3 space-y-2">
-          <Label htmlFor={replyId} className="text-xs">
-            Reply (optional)
-          </Label>
-          <Textarea
-            id={replyId}
+        <form
+          className="mt-3 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            review.mutate(
+              { id: checkIn.id, reply: reply.trim() },
+              {
+                onSuccess: () => toast.success(reply.trim() ? "Sent." : "Marked as seen."),
+                onError: () => toast.error("It was not saved. Please try again."),
+              },
+            );
+          }}
+        >
+          <textarea
+            aria-label="Your answer"
+            placeholder="Your answer (optional)"
             rows={2}
             maxLength={4000}
             value={reply}
             onChange={(e) => setReply(e.target.value)}
+            className={PLAIN_TEXTAREA}
           />
-          <Button
-            size="sm"
-            className="font-bold"
-            disabled={review.isPending}
-            onClick={() =>
-              review.mutate(
-                { id: checkIn.id, reply: reply.trim() },
-                {
-                  onSuccess: () => toast.success("Check-in reviewed."),
-                  onError: () => toast.error("That did not save. Please try again."),
-                },
-              )
-            }
-          >
-            {review.isPending ? "Saving…" : reply.trim() ? "Send reply" : "Mark as reviewed"}
-          </Button>
-        </div>
+          <button type="submit" className={cn(MAIN_BUTTON, "min-h-14")} disabled={review.isPending}>
+            {review.isPending ? "Saving…" : reply.trim() ? "Send" : "Mark as seen"}
+          </button>
+        </form>
       )}
     </li>
   );

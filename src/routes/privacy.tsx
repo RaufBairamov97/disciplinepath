@@ -1,11 +1,12 @@
 import * as React from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Download, ShieldCheck, Trash2 } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
+import { SOFT_BUTTON } from "@/components/dp/plain";
+import { useBilling } from "@/hooks/use-billing";
 import { useAuth } from "@/lib/auth-context";
 import { eraseSharedData, useHealthSharing } from "@/lib/coaching";
 import { useDP } from "@/lib/dp-store";
@@ -36,12 +37,17 @@ function PrivacyPage() {
   const { exportData, eraseAllData } = useDP();
   const { ready, state, allowed } = useDPGate({ requireFunnel: false });
   const navigate = useNavigate();
+  const billing = useBilling().data;
   const [confirm, setConfirm] = React.useState("");
   const [busy, setBusy] = React.useState(false);
 
   if (!ready || !allowed) return <LoadingScreen label="Loading your privacy controls…" />;
 
   const client = state.client;
+  const stillPays =
+    billing !== undefined &&
+    ["trialing", "active", "problem"].includes(billing.status) &&
+    !billing.ending;
   const audit = client.audit ?? [];
 
   const download = () => {
@@ -85,17 +91,12 @@ function PrivacyPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <h1 className="dp-display text-2xl font-black uppercase tracking-tight">
-          Privacy &amp; data
-        </h1>
-        <section className="border border-border bg-card p-5">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+        <h1 className="dp-wide text-3xl">My data</h1>
+        <section className="rounded-3xl bg-muted p-6">
+          <div>
             <div>
-              <h2 className="dp-display text-base font-black uppercase tracking-tight">
-                Where your data lives
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <h2 className="text-lg font-bold">Where your data lives</h2>
+              <p className="mt-2 text-muted-foreground">
                 Your account, health answers, progress, check-ins, check-in photos, notes, bookings
                 and messages are stored in DP's database. If your plan includes coaching, your DP
                 coach can read them, and your health answers once you have agreed to share them.
@@ -108,34 +109,42 @@ function PrivacyPage() {
         </section>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="border border-border bg-card p-5">
-            <h2 className="dp-display text-base font-black uppercase tracking-tight">
-              Export everything
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              A machine-readable JSON copy of your profile, consent records, waiver, nutrition,
-              supplements, check-ins, messages and audit log.
+          <section className="rounded-3xl bg-muted p-6">
+            <h2 className="text-lg font-bold">Download</h2>
+            <p className="mt-2 text-muted-foreground">
+              A file with your answers, signed form, food, supplements and check-ins.
             </p>
-            <Button className="mt-4 min-h-11 w-full font-bold" disabled={busy} onClick={download}>
-              <Download className="mr-2 h-4 w-4" aria-hidden />
-              {busy ? "Preparing export…" : "Download my data"}
-            </Button>
+            <button
+              type="button"
+              className={`${SOFT_BUTTON} mt-4 bg-background`}
+              disabled={busy}
+              onClick={download}
+            >
+              {busy ? "Getting it ready…" : "Download my data"}
+            </button>
           </section>
 
-          <section className="border border-border bg-card p-5">
-            <h2 className="dp-display text-base font-black uppercase tracking-tight">
-              Erase everything
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
+          <section className="rounded-3xl bg-muted p-6">
+            <h2 className="text-lg font-bold">Erase</h2>
+            <p className="mt-2 text-muted-foreground">
               Permanently deletes your health answers, check-ins, progress photos, notes and
               bookings, and clears DP from this device. Your account, messages and progress summary
               are kept: ask your coach to remove those. This cannot be undone.
             </p>
+            {stillPays && (
+              <p className="mt-4 rounded-2xl bg-black p-4 font-semibold text-gold">
+                This does not cancel your plan. Your card is still charged until you{" "}
+                <Link to="/settings" className="underline">
+                  cancel it in Settings
+                </Link>
+                .
+              </p>
+            )}
             <div className="mt-4 space-y-2">
               <Label htmlFor="erase-confirm">Type ERASE to confirm</Label>
               <Input
                 id="erase-confirm"
-                className="h-11"
+                className="h-14 rounded-2xl border-0 bg-background px-4 text-base"
                 value={confirm}
                 maxLength={10}
                 onChange={(e) => setConfirm(e.target.value)}
@@ -144,23 +153,20 @@ function PrivacyPage() {
             </div>
             <Button
               variant="destructive"
-              className="mt-3 min-h-11 w-full font-bold"
+              className="mt-3 min-h-14 w-full rounded-full text-base font-semibold"
               disabled={busy || confirm.trim().toUpperCase() !== "ERASE"}
               onClick={() => void erase()}
             >
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden />
-              Erase my DP data
+              Erase my data
             </Button>
           </section>
         </div>
 
-        <section className="border border-border bg-card p-5">
-          <h2 className="dp-display text-base font-black uppercase tracking-tight">
-            Consent records
-          </h2>
+        <section className="rounded-3xl bg-muted p-6">
+          <h2 className="text-lg font-bold">Consent records</h2>
           <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-            <div className="border border-border p-3">
-              <dt className="dp-kicker">Health data consent</dt>
+            <div className="rounded-2xl bg-background p-4">
+              <dt className="font-semibold">Health data consent</dt>
               <dd className="mt-1 text-muted-foreground">
                 {client.healthConsent
                   ? `Version ${client.healthConsent.version} · ${new Date(client.healthConsent.grantedAt).toLocaleString()}`
@@ -168,8 +174,8 @@ function PrivacyPage() {
               </dd>
               <ShareHealthAnswers />
             </div>
-            <div className="border border-border p-3">
-              <dt className="dp-kicker">Waiver</dt>
+            <div className="rounded-2xl bg-background p-4">
+              <dt className="font-semibold">Waiver</dt>
               <dd className="mt-1 break-words text-muted-foreground">
                 {client.waiver
                   ? `Version ${client.waiver.version} · ${new Date(client.waiver.signedAt).toLocaleString()} · record ${client.waiver.recordHash}`
@@ -179,8 +185,8 @@ function PrivacyPage() {
           </dl>
         </section>
 
-        <section className="border border-border bg-card p-5">
-          <h2 className="dp-display text-base font-black uppercase tracking-tight">Audit trail</h2>
+        <section className="rounded-3xl bg-muted p-6">
+          <h2 className="text-lg font-bold">Audit trail</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Append-only. Entries are timestamped when written and are never edited or removed by the
             app.
@@ -193,7 +199,7 @@ function PrivacyPage() {
           ) : (
             <ul className="mt-4 space-y-2">
               {audit.map((event) => (
-                <li key={event.id} className="border border-border p-3 text-sm">
+                <li key={event.id} className="rounded-2xl bg-background p-4 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="dp-display text-xs font-bold uppercase tracking-wide">
                       {event.type}

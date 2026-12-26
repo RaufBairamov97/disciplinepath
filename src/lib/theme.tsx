@@ -29,20 +29,8 @@ export function ThemeProvider({
 }) {
   const [theme, setThemeState] = React.useState<Theme>(defaultTheme);
 
-  // Hydrate from storage after mount (avoids SSR mismatch).
-  React.useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored === "dark" || stored === "light") {
-        setThemeState(stored);
-        applyTheme(stored);
-        return;
-      }
-    } catch {
-      // storage unavailable — keep the default
-    }
-    applyTheme(defaultTheme);
-  }, [defaultTheme]);
+  // The app has one look. A dark mode picked in an earlier version no longer counts.
+  React.useEffect(() => applyTheme(defaultTheme), [defaultTheme]);
 
   const setTheme = React.useCallback((next: Theme) => {
     setThemeState(next);

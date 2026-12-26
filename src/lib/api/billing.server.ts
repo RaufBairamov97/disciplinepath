@@ -123,7 +123,7 @@ export async function changePlan(stripe: Stripe, member: Member, amount: number)
   if (!live || !item) throw new Error("You have no plan to change yet.");
   const now = describe(live);
   if (now.status === "problem") throw new Error("Fix your card first, then change your plan.");
-  if (now.ending) throw new Error("Your plan is set to end. Keep it under Manage billing first.");
+  if (now.ending) throw new Error("Your plan is set to end. Keep it in Settings first.");
   if (now.amount === amount) return;
 
   const price = await priceFor(stripe, amount);
