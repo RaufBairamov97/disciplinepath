@@ -19,7 +19,7 @@ export const DEFAULT_SUPPLEMENTS: SupplementDose[] = [
   {
     id: "s3",
     name: "Vitamin D3 + K2",
-    dose: "4000 IU D3 / 100 mcg K2",
+    dose: "1000 IU D3 / 100 mcg K2",
     time: "With breakfast (with fat)",
     takenDates: [],
   },
