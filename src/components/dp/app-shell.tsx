@@ -22,36 +22,29 @@ import { DPMark, MotivationSplash } from "./motivation";
 import { DPErrorBoundary } from "./error-boundary";
 import { useT } from "@/lib/i18n";
 
-/** Ellim-style primary tabs: four destinations, nothing else competing. */
 const CLIENT_TABS = [
-  { to: "/dashboard", label: "Today", icon: Home },
-  { to: "/workouts", label: "Train", icon: Dumbbell },
-  { to: "/nutrition", label: "Eat", icon: Apple },
-  { to: "/messages", label: "Coach", icon: MessageSquare },
+  { to: "/dashboard", label: "Home", icon: Home },
+  { to: "/workouts", label: "Workout", icon: Dumbbell },
+  { to: "/nutrition", label: "Food", icon: Apple },
+  { to: "/messages", label: "Chat", icon: MessageSquare },
 ] as const;
 
 const COACH_TABS = [
-  { to: "/coach", label: "Clients", icon: Users },
-  { to: "/coach", hash: "check-ins", label: "Check-ins", icon: CalendarCheck },
+  { to: "/coach", label: "Home", icon: Home },
+  { to: "/clients", label: "Clients", icon: Users },
   { to: "/bookings", label: "Bookings", icon: CalendarPlus },
-  { to: "/messages", label: "Messages", icon: MessageSquare },
+  { to: "/messages", label: "Chat", icon: MessageSquare },
 ] as const;
 
 const CLIENT_NAV = [
-  { to: "/dashboard", label: "Today", icon: Home },
-  { to: "/workouts", label: "Train", icon: Dumbbell },
-  { to: "/nutrition", label: "Eat", icon: Apple },
-  { to: "/messages", label: "Coach", icon: MessageSquare },
-  { to: "/checkins", label: "Check-ins", icon: CalendarCheck },
-  { to: "/bookings", label: "Book a session", icon: CalendarPlus },
+  ...CLIENT_TABS,
+  { to: "/checkins", label: "Check-in", icon: CalendarCheck },
+  { to: "/bookings", label: "Book", icon: CalendarPlus },
   { to: "/privacy", label: "Privacy & data", icon: ShieldCheck },
 ] as const;
 
 const COACH_NAV = [
-  { to: "/coach", label: "Clients", icon: Users },
-  { to: "/coach", hash: "check-ins", label: "Check-ins", icon: CalendarCheck },
-  { to: "/bookings", label: "Bookings", icon: CalendarPlus },
-  { to: "/messages", label: "Client messages", icon: MessageSquare },
+  ...COACH_TABS,
   { to: "/privacy", label: "Privacy & data", icon: ShieldCheck },
 ] as const;
 
@@ -69,9 +62,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const links = (onClick?: () => void) =>
     nav.map((n) => (
       <Link
-        key={`${n.to}-${"hash" in n ? n.hash : ""}`}
+        key={n.to}
         to={n.to}
-        {...("hash" in n ? { hash: n.hash } : {})}
         onClick={onClick}
         className={cn(
           "flex min-h-11 items-center px-3 py-2 text-sm font-medium transition-colors",
@@ -90,9 +82,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const active = pathname === n.to;
       return (
         <Link
-          key={`${n.to}-${"hash" in n ? n.hash : ""}`}
+          key={n.to}
           to={n.to}
-          {...("hash" in n ? { hash: n.hash } : {})}
           onClick={onClick}
           className={cn(
             "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
@@ -111,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 bg-black text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Link to="/dashboard" className="flex items-center gap-2">
+          <Link to={isCoach ? "/coach" : "/dashboard"} className="flex items-center gap-2">
             <span className="dp-wide text-2xl uppercase text-gold">Discipline</span>
             {isCoach && <span className="text-sm text-white">{t("Coach")}</span>}
           </Link>
@@ -196,20 +187,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               const active = pathname === tab.to;
               return (
                 <Link
-                  key={`${tab.to}-${"hash" in tab ? tab.hash : ""}`}
+                  key={tab.to}
                   to={tab.to}
-                  {...("hash" in tab ? { hash: tab.hash } : {})}
                   className={cn(
                     "flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors",
                     active ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      "h-5 w-5",
-                      active && "drop-shadow-[0_0_6px_rgba(255,255,255,0.25)]",
-                    )}
-                  />
+                  <Icon className="h-5 w-5" />
                   {t(tab.label)}
                 </Link>
               );

@@ -7,14 +7,15 @@ const EVENT = "dp:lang";
 /** English source text → translations. Missing keys fall back to English. */
 const DICT: Record<string, { FR: string; ES: string }> = {
   // Navigation
-  Today: { FR: "Aujourd'hui", ES: "Hoy" },
-  Train: { FR: "Entraînement", ES: "Entrenar" },
-  Eat: { FR: "Nutrition", ES: "Comer" },
+  Home: { FR: "Accueil", ES: "Inicio" },
+  Workout: { FR: "Entraînement", ES: "Entrenar" },
+  Food: { FR: "Nutrition", ES: "Comida" },
+  Chat: { FR: "Discussion", ES: "Chat" },
   Coach: { FR: "Coach", ES: "Entrenador" },
   Clients: { FR: "Clients", ES: "Clientes" },
-  "Check-ins": { FR: "Bilans", ES: "Revisiones" },
+  "Check-in": { FR: "Bilan", ES: "Revisión" },
   Bookings: { FR: "Réservations", ES: "Reservas" },
-  "Book a session": { FR: "Réserver une séance", ES: "Reservar una sesión" },
+  Book: { FR: "Réserver", ES: "Reservar" },
   Messages: { FR: "Messages", ES: "Mensajes" },
   Privacy: { FR: "Confidentialité", ES: "Privacidad" },
   "Privacy & data": { FR: "Confidentialité et données", ES: "Privacidad y datos" },

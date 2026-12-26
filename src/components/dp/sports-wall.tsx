@@ -51,7 +51,7 @@ function SportPhoto({ sport }: { sport: Sport }) {
 }
 
 /**
- * Rows of sports that glide past in opposite directions. People can pause them.
+ * Rows of sports that glide past from right to left. People can pause them.
  * With `onPick` the photos are buttons. Without it they are decoration.
  */
 export function SportsWall({
@@ -72,7 +72,6 @@ export function SportsWall({
             // Stands still while someone moves through it with a keyboard.
             className="dp-glide flex min-h-0 w-max flex-1 has-[:focus-visible]:[animation-play-state:paused]!"
             style={{
-              animationDirection: r % 2 ? "reverse" : "normal",
               animationPlayState: paused ? "paused" : "running",
             }}
           >

@@ -68,9 +68,10 @@ function tagLabel(tag: string) {
   return tag.replace(/_/g, " ");
 }
 
-export function CoachClients() {
+export function CoachClients({ openClientId }: { openClientId?: string | undefined }) {
   const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [selectedId, setSelectedId] = React.useState<string | null>(openClientId ?? null);
+  const detailsRef = React.useRef<HTMLDivElement>(null);
   const [reply, setReply] = React.useState("");
   const [replyTo, setReplyTo] = React.useState<string | null>(null);
   const [newEmail, setNewEmail] = React.useState("");
@@ -85,6 +86,12 @@ export function CoachClients() {
 
   const clients = roster.data ?? [];
   const selected = clients.find((c) => c.id === selectedId) ?? clients[0] ?? null;
+
+  // The home screen opens one client. On phones their details are under the list.
+  const opened = Boolean(openClientId && roster.data);
+  React.useEffect(() => {
+    if (opened) detailsRef.current?.scrollIntoView();
+  }, [opened]);
 
   const conversation = useQuery({
     queryKey: ["coach", "conversation", selected?.id],
@@ -281,7 +288,7 @@ export function CoachClients() {
         </div>
 
         {selected && (
-          <div className="space-y-4">
+          <div ref={detailsRef} className="scroll-mt-20 space-y-4">
             <div className="border border-border bg-card p-5">
               <p className="dp-kicker">Client info · {selected.name}</p>
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">

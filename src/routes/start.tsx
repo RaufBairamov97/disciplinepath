@@ -1,12 +1,7 @@
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import basketball from "@/assets/opening/basketball.jpg";
-import football from "@/assets/opening/football.jpg";
-import running from "@/assets/opening/running.jpg";
-import soccer from "@/assets/opening/soccer.jpg";
-import swimming from "@/assets/opening/swimming.jpg";
-import tennis from "@/assets/opening/tennis.jpg";
 import { Choice, MAIN_BUTTON, SplitScreen, StepTop } from "@/components/dp/plain";
+import { SPORT_PHOTOS } from "@/components/dp/sport-photos";
 import { PlanPicker } from "@/components/dp/plan-picker";
 import { useDP } from "@/lib/dp-store";
 import { WEEK_DAYS } from "@/lib/dp-workouts";
@@ -22,15 +17,6 @@ import { cn } from "@/lib/utils";
 
 const STEPS = ["sport", "days", "plan"] as const;
 type Step = (typeof STEPS)[number];
-
-const PHOTOS: Record<(typeof SPORTS)[number], string> = {
-  Tennis: tennis,
-  Football: football,
-  Basketball: basketball,
-  Soccer: soccer,
-  Swimming: swimming,
-  Running: running,
-};
 
 export const Route = createFileRoute("/start")({
   staticData: { sitemap: true },
@@ -197,7 +183,7 @@ function SportChoice({
         active && "ring-4 ring-gold ring-offset-2 ring-offset-white",
       )}
     >
-      <img src={PHOTOS[name]} alt="" className="h-full w-full object-cover" />
+      <img src={SPORT_PHOTOS[name]} alt="" className="h-full w-full object-cover" />
       <span
         className={cn(
           "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2 pb-2.5 pt-8 text-[0.95rem] font-semibold",

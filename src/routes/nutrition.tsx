@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,10 @@ import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/
 
 import { Textarea } from "@/components/ui/textarea";
 import { useDP, todayKey, uid } from "@/lib/dp-store";
+import type { Allergies } from "@/lib/allergies";
 import { DEFAULT_SUPPLEMENTS } from "@/lib/dp-demo";
 
-import { buildGroceryList, buildMealPlan, type PlannedMeal } from "@/lib/meal-plan";
+import { allergiesOf, buildGroceryList, buildMealPlan, type PlannedMeal } from "@/lib/meal-plan";
 import type { MacroTargets, Onboarding } from "@/lib/dp-types";
 export const Route = createFileRoute("/nutrition")({
   staticData: { sitemap: false },
@@ -168,8 +169,14 @@ function NutritionPage() {
     toast.success("Logged. Untracked is untrained.");
   };
 
+  const allergies = allergiesOf(c.onboarding);
   const loadStack = () => {
-    update((cs) => ({ ...cs, supplements: DEFAULT_SUPPLEMENTS.map((s) => ({ ...s })) }));
+    const safe = DEFAULT_SUPPLEMENTS.filter((s) => !allergies.unclear && !allergies.blocks(s.name));
+    if (safe.length === 0) {
+      toast.error("We can't check these for your allergies. Ask your doctor first.");
+      return;
+    }
+    update((cs) => ({ ...cs, supplements: safe.map((s) => ({ ...s })) }));
     toast.success("DP starter stack loaded.");
   };
 
@@ -313,7 +320,7 @@ function NutritionPage() {
                       {group.label}
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-2">
-                      {group.items.map((q) => (
+                      {group.items.filter((q) => !allergies.blocks(q.name)).map((q) => (
                         <Button
                           key={q.name}
                           size="sm"
@@ -498,6 +505,32 @@ function NutritionPage() {
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+/** Says what was left out, or why there is no meal plan. */
+function AllergyNote({ allergies }: { allergies: Allergies }) {
+  if (allergies.names.length === 0 && !allergies.unclear) return null;
+  return (
+    <div className="mt-4 rounded-2xl bg-black p-4 text-white">
+      <p className="font-semibold text-gold">
+        {allergies.unclear
+          ? allergies.names.length > 0
+            ? `Allergic to: ${allergies.names.join(", ")}`
+            : "Tell us what you are allergic to"
+          : `Left out: ${allergies.names.join(", ")}`}
+      </p>
+      <p className="mt-1 text-sm">
+        {allergies.unclear
+          ? "We can't check every food for that, so we don't suggest meals. Pick your own and read every label."
+          : "Labels change. Always read them before you eat."}
+      </p>
+      {allergies.unclear && allergies.names.length === 0 && (
+        <Link to="/onboarding" className="mt-2 inline-flex min-h-11 items-center underline">
+          Change my answers
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function MealPlanCard({
   macros,
   onboarding,
@@ -508,8 +541,7 @@ function MealPlanCard({
   onLog: (m: PlannedMeal) => void;
 }) {
   const [day, setDay] = React.useState(() => new Date().getDay());
-  // Written by the health questions. The meal builder cannot filter by allergy yet.
-  const allergies = /^Allergies: (.+)$/m.exec(onboarding?.otherConditions ?? "")?.[1];
+  const allergies = React.useMemo(() => allergiesOf(onboarding), [onboarding]);
   const plan = React.useMemo(() => buildMealPlan(macros, onboarding, day), [macros, onboarding, day]);
   const total = plan.reduce(
     (a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein, carbs: a.carbs + m.carbs, fat: a.fat + m.fat }),
@@ -538,12 +570,7 @@ function MealPlanCard({
           </SelectContent>
         </Select>
       </div>
-      {allergies && (
-        <p className="mt-4 rounded-2xl bg-black p-4 font-semibold text-gold">
-          You are allergic to {allergies}. These meals do not leave it out. Check every ingredient
-          before you eat.
-        </p>
-      )}
+      <AllergyNote allergies={allergies} />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {plan.map((m) => (
           <div key={m.slot} className="flex flex-col border border-border p-4">

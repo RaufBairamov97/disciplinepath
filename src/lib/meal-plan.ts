@@ -4,6 +4,7 @@
  * source are solved so the meal lands close to its share. Templates rotate
  * by weekday and are filtered by goal for variety.
  */
+import { readAllergies, type Allergies } from "./allergies";
 import type { MacroTargets, Onboarding } from "./dp-types";
 
 type Food = { name: string; p: number; c: number; f: number; unit?: "g" | "ml" }; // per 100g
@@ -34,6 +35,8 @@ const F = {
   olive: { name: "Olive oil", p: 0, c: 0, f: 100, unit: "ml" },
   avocado: { name: "Avocado", p: 2, c: 9, f: 15 },
   almonds: { name: "Almonds", p: 21, c: 22, f: 50 },
+  chickpeas: { name: "Chickpeas (drained)", p: 8.9, c: 27, f: 2.6 },
+  lentils: { name: "Cooked lentils", p: 9, c: 20, f: 0.4 },
 } satisfies Record<string, Food>;
 
 type Extra = { name: string; qty: number; unit: string };
@@ -53,6 +56,15 @@ const BREAKFAST: Template[] = [
   { title: "Breakfast wrap", protein: F.eggs, carb: F.wrap, fat: F.avocado,
     extras: [x("Bell pepper", 60, "g"), x("Red onion", 30, "g"), x("Salsa", 2, "tbsp")],
     steps: ["Sauté diced pepper and onion 3 min.", "Add beaten eggs and scramble.", "Warm the wrap, fill with eggs, sliced avocado and salsa, then roll."] },
+  { title: "Turkey sweet potato hash", protein: F.turkey, carb: F.sweetPotato, fat: F.olive,
+    extras: [x("Zucchini", 80, "g"), x("Baby spinach", 40, "g"), x("Salt", 1, "pinch")],
+    steps: ["Dice the sweet potato small and fry in the oil 10–12 min.", "Add turkey and brown for 6–8 min.", "Add diced zucchini for 3 min, then stir in the spinach and salt."] },
+  { title: "Tofu scramble", protein: F.tofu, carb: F.potato, fat: F.avocado,
+    extras: [x("Baby spinach", 40, "g"), x("Cherry tomatoes", 80, "g"), x("Salt", 1, "pinch")],
+    steps: ["Boil the diced potatoes 10 min, then drain.", "Crumble the tofu and fry in a non-stick pan 5 min.", "Add potatoes, spinach, tomatoes and salt for 2 min. Top with avocado."] },
+  { title: "Chickpea hash", protein: F.chickpeas, carb: F.sweetPotato, fat: F.olive,
+    extras: [x("Zucchini", 80, "g"), x("Baby spinach", 40, "g"), x("Salt", 1, "pinch")],
+    steps: ["Dice the sweet potato small and fry in the oil 10–12 min.", "Add chickpeas and diced zucchini for 5 min.", "Stir in the spinach and salt."] },
 ];
 const LUNCH: Template[] = [
   { title: "Chicken rice bowl", protein: F.chicken, carb: F.rice, fat: F.olive,
@@ -67,6 +79,9 @@ const LUNCH: Template[] = [
   { title: "Tofu stir-fry", protein: F.tofu, carb: F.rice, fat: F.olive,
     extras: [x("Stir-fry vegetables", 150, "g"), x("Soy sauce", 1, "tbsp"), x("Fresh ginger", 1, "tsp"), x("Garlic", 1, "clove")],
     steps: ["Press and cube tofu; fry in the oil until golden, 6–8 min.", "Add vegetables, grated ginger and garlic; stir-fry 3–4 min.", "Add soy sauce, toss and serve over rice."] },
+  { title: "Lentil quinoa bowl", protein: F.lentils, carb: F.quinoa, fat: F.olive,
+    extras: [x("Cucumber", 80, "g"), x("Zucchini", 80, "g"), x("Salt", 1, "pinch")],
+    steps: ["Warm the lentils and quinoa.", "Add diced cucumber and grated zucchini.", "Dress with the oil and salt."] },
 ];
 const SNACK: Template[] = [
   { title: "Cottage cheese & fruit", protein: F.cottage, carb: F.banana, fat: F.almonds,
@@ -78,6 +93,15 @@ const SNACK: Template[] = [
   { title: "Yogurt & berries", protein: F.greek, carb: F.berries, fat: F.almonds,
     extras: [x("Vanilla extract", 0.5, "tsp")],
     steps: ["Stir vanilla into yogurt.", "Top with berries and almonds."] },
+  { title: "Turkey & rice cup", protein: F.turkey, carb: F.rice, fat: F.olive,
+    extras: [x("Cucumber", 60, "g"), x("Salt", 1, "pinch")],
+    steps: ["Brown the turkey in the oil, 6–8 min.", "Stir in the rice, diced cucumber and salt."] },
+  { title: "Crispy chickpeas & fruit", protein: F.chickpeas, carb: F.banana, fat: F.olive,
+    extras: [x("Salt", 1, "pinch")],
+    steps: ["Toss the chickpeas in the oil and salt.", "Roast at 200°C for 25 min until crisp.", "Eat with the banana."] },
+  { title: "Lentil & rice cup", protein: F.lentils, carb: F.rice, fat: F.olive,
+    extras: [x("Cucumber", 60, "g"), x("Salt", 1, "pinch")],
+    steps: ["Warm the lentils and rice.", "Stir in the oil, diced cucumber and salt."] },
 ];
 const DINNER: Template[] = [
   { title: "Salmon & potatoes", protein: F.salmon, carb: F.potato, fat: F.olive,
@@ -92,6 +116,15 @@ const DINNER: Template[] = [
   { title: "Turkey chilli", protein: F.turkey, carb: F.rice, fat: F.olive,
     extras: [x("Kidney beans (drained)", 80, "g"), x("Chopped tomatoes", 200, "g"), x("Bell pepper", 80, "g"), x("Onion", 60, "g"), x("Chilli powder", 1, "tsp"), x("Cumin", 1, "tsp")],
     steps: ["Soften diced onion and pepper in the oil, 5 min.", "Add turkey and brown, then spices for 1 min.", "Add tomatoes and beans; simmer 15 min. Serve over rice."] },
+  { title: "Chicken & roast vegetables", protein: F.chicken, carb: F.sweetPotato, fat: F.olive,
+    extras: [x("Zucchini", 120, "g"), x("Broccoli", 100, "g"), x("Rosemary", 1, "tsp")],
+    steps: ["Dice the vegetables, toss with oil and rosemary, roast at 200°C for 25–30 min.", "Pan-fry the chicken 5–6 min per side until 74°C inside."] },
+  { title: "Lentil stew", protein: F.lentils, carb: F.potato, fat: F.olive,
+    extras: [x("Zucchini", 120, "g"), x("Baby spinach", 60, "g"), x("Rosemary", 1, "tsp")],
+    steps: ["Dice the potatoes and simmer in water 12 min.", "Add lentils, diced zucchini, rosemary and oil for 8 min.", "Stir in the spinach."] },
+  { title: "Tofu & broccoli", protein: F.tofu, carb: F.rice, fat: F.olive,
+    extras: [x("Broccoli", 150, "g"), x("Garlic", 1, "clove"), x("Lemon", 0.5, "pc")],
+    steps: ["Cube the tofu and fry in the oil until golden, 6–8 min.", "Add broccoli and garlic with a splash of water for 4 min.", "Serve over rice with lemon."] },
 ];
 
 export type PlannedItem = { name: string; amount: string; qty: number; unit: string };
@@ -200,25 +233,45 @@ function solve(slot: PlannedMeal["slot"], t: Template, target: MacroTargets): Pl
   };
 }
 
+const ALL_MEALS = [...BREAKFAST, ...LUNCH, ...SNACK, ...DINNER];
+const foodsIn = (t: Template) => [t.protein, t.carb, t.fat, ...t.extras].map((item) => item.name);
+const ALL_FOODS = [...new Set(ALL_MEALS.flatMap(foodsIn))];
+
+export const allergiesOf = (onboarding: Onboarding | null): Allergies =>
+  readAllergies(onboarding?.otherConditions, ALL_FOODS);
+
+const MEAT_OR_FISH = /chicken|turkey|beef|salmon|fish/i;
+const FROM_ANIMALS = /egg|yogurt|whey|cheese|parmesan|milk|honey/i;
+
+/**
+ * One day of meals. Foods the person is allergic to or does not eat are never
+ * in it: a meal without a safe choice is left out.
+ */
 export function buildMealPlan(
   macros: MacroTargets,
   onboarding: Onboarding | null,
   dayIndex = new Date().getDay(),
 ): PlannedMeal[] {
-  const vegFriendly = /vegan|vegetarian|plant/i.test(onboarding?.otherConditions ?? "");
-  const pick = (list: Template[], offset: number) => {
-    const pool = vegFriendly
-      ? list.filter((t) => ![F.chicken, F.turkey, F.beef, F.salmon, F.cod].includes(t.protein as never))
-      : list;
-    const use = pool.length ? pool : list;
-    return use[(dayIndex + offset) % use.length]!;
+  const allergies = allergiesOf(onboarding);
+  if (allergies.unclear) return [];
+  const diet = /Diet style: ([^·\n]+)/.exec(onboarding?.otherConditions ?? "")?.[1]?.trim();
+  const isFine = (t: Template) =>
+    foodsIn(t).every(
+      (food) =>
+        !allergies.blocks(food) &&
+        !((diet === "Vegetarian" || diet === "Vegan") && MEAT_OR_FISH.test(food)) &&
+        !(diet === "Vegan" && FROM_ANIMALS.test(food)),
+    );
+  const meals: PlannedMeal[] = [];
+  const add = (slot: PlannedMeal["slot"], list: Template[], offset: number) => {
+    const fine = list.filter(isFine);
+    if (fine.length > 0) meals.push(solve(slot, fine[(dayIndex + offset) % fine.length]!, macros));
   };
-  return [
-    solve("Breakfast", pick(BREAKFAST, 0), macros),
-    solve("Lunch", pick(LUNCH, 1), macros),
-    solve("Snack", pick(SNACK, 2), macros),
-    solve("Dinner", pick(DINNER, 3), macros),
-  ];
+  add("Breakfast", BREAKFAST, 0);
+  add("Lunch", LUNCH, 1);
+  add("Snack", SNACK, 2);
+  add("Dinner", DINNER, 3);
+  return meals;
 }
 
 export type GroceryItem = { name: string; qty: number; unit: string };

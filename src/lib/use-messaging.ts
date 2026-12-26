@@ -155,3 +155,21 @@ export function useSendMessage(conversationId: string | null | undefined) {
     },
   });
 }
+
+/** How many messages the signed-in person has not read yet. */
+export function useUnreadMessages(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["messages", "unread", userId],
+    enabled: Boolean(userId),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("read_status", false)
+        .neq("sender_id", userId!);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+}

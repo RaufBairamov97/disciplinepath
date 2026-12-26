@@ -9,6 +9,7 @@ import {
   StepTop,
   Tick,
 } from "@/components/dp/plain";
+import { ALLERGENS } from "@/lib/allergies";
 import type { Onboarding } from "@/lib/dp-types";
 import { firstIssue, onboardingInputSchema } from "@/lib/dp-validation";
 import { GOALS, goalFrom, SPORTS, TRAINING_DAYS } from "@/lib/join-choice";
@@ -59,7 +60,6 @@ const DIET = [
   { value: "Vegan", label: "Vegan" },
   { value: "Halal", label: "Halal" },
   { value: "Low carb", label: "Low carb" },
-  { value: "Allergies", label: "Allergies" },
 ];
 
 const MEALS = [
@@ -122,8 +122,11 @@ type Answers = {
   location: string;
   sessionLength: string;
   diet: string;
-  allergies: string;
+  allergies: string[];
+  /** Allergies that are not on a button. */
+  otherAllergies: string;
   meals: string;
+  noAllergies: boolean;
   water: string;
   sleep: number | null;
   stress: string;
@@ -149,8 +152,10 @@ const EMPTY: Answers = {
   location: "",
   sessionLength: "",
   diet: "",
-  allergies: "",
+  allergies: [],
+  otherAllergies: "",
   meals: "",
+  noAllergies: false,
   water: "",
   sleep: null,
   stress: "",
@@ -360,20 +365,10 @@ export function AssessmentWizard({
     },
     {
       title: "Food",
-      done: !!a.diet && !!a.meals && !!a.water && (a.diet !== "Allergies" || !!a.allergies.trim()),
+      done: !!a.diet && !!a.meals && !!a.water,
       node: (
         <>
           <ChoiceRow label="You eat" options={DIET} value={a.diet} onPick={pick("diet")} />
-          {a.diet === "Allergies" && (
-            <PlainField
-              id="allergies"
-              label="Allergic to what?"
-              maxLength={200}
-              autoComplete="off"
-              value={a.allergies}
-              onChange={(e) => set({ allergies: e.target.value })}
-            />
-          )}
           <ChoiceRow
             label="Meals a day"
             columns={4}
@@ -387,6 +382,48 @@ export function AssessmentWizard({
             options={WATER}
             value={a.water}
             onPick={pick("water")}
+          />
+        </>
+      ),
+    },
+    {
+      title: "Any food allergies?",
+      done: a.noAllergies || a.allergies.length > 0 || !!a.otherAllergies.trim(),
+      node: (
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            {ALLERGENS.map((allergen) => (
+              <Choice
+                key={allergen}
+                active={a.allergies.includes(allergen)}
+                className="px-1 text-[0.95rem]"
+                onClick={() =>
+                  set({
+                    noAllergies: false,
+                    allergies: a.allergies.includes(allergen)
+                      ? a.allergies.filter((other) => other !== allergen)
+                      : [...a.allergies, allergen],
+                  })
+                }
+              >
+                {allergen}
+              </Choice>
+            ))}
+          </div>
+          <Choice
+            active={a.noAllergies}
+            className="w-full"
+            onClick={() => set({ noAllergies: !a.noAllergies, allergies: [], otherAllergies: "" })}
+          >
+            None
+          </Choice>
+          <PlainField
+            id="allergies"
+            label="Something else"
+            maxLength={200}
+            autoComplete="off"
+            value={a.otherAllergies}
+            onChange={(e) => set({ otherAllergies: e.target.value, noAllergies: false })}
           />
         </>
       ),
@@ -512,6 +549,9 @@ export function AssessmentWizard({
     const choice = known ?? { ...goalFrom(a.focus), days: `${a.days} days` };
     const condition = (key: ConditionKey) =>
       key in a.conditions ? a.conditions[key]?.trim() || "Yes" : "";
+    const allergies = [...a.allergies, a.otherAllergies.replace(/\s+/g, " ").trim()].filter(
+      Boolean,
+    );
     // The workout builder reads this line, so the wording has to stay the same.
     const profileNotes = [
       `Experience: ${a.experience}`,
@@ -539,7 +579,7 @@ export function AssessmentWizard({
       asthma: condition("asthma"),
       medication: condition("medication"),
       otherConditions:
-        a.diet === "Allergies" ? `${profileNotes}\nAllergies: ${a.allergies.trim()}` : profileNotes,
+        allergies.length > 0 ? `${profileNotes}\nAllergies: ${allergies.join(", ")}` : profileNotes,
     });
     if (!parsed.success) {
       setError(firstIssue(parsed.error, "Check your answers."));

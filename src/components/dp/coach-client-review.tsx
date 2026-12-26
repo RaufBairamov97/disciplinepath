@@ -31,6 +31,10 @@ export function ClientHealth({ clientId, clientName }: { clientId: string; clien
   const h = health.data;
   const rows = h
     ? [
+        {
+          label: "Food allergies",
+          value: /^Allergies: (.+)$/m.exec(h.other_conditions)?.[1] ?? "",
+        },
         { label: "In their words", value: h.injuries },
         { label: "Joints", value: h.joint_issues.join(", ") },
         { label: "Broken bones", value: h.fractures },

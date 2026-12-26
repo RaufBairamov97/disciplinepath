@@ -21,6 +21,11 @@ const ALREADY_ASKED = "23505";
 /** A limit was reached: sessions this month, or people in one session. */
 const LIMIT_REACHED = "P0001";
 
+export const formatDay = (at: string | Date) =>
+  new Date(at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+export const formatTime = (at: string | Date) =>
+  new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(":00", "");
+
 export const isOpen = (b: Booking) => b.status === "requested" || b.status === "confirmed";
 
 /** Requested and confirmed sessions in the same (UTC) month as `date`. */
@@ -105,11 +110,15 @@ export function useCancelBooking() {
 export function useAnswerBooking(coachId: string | null | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; status: BookingAnswer }) => {
+    mutationFn: async (input: { id: string; status: BookingAnswer; comment?: string }) => {
       if (!coachId) throw new Error("Sign in again to answer bookings.");
       const { error } = await supabase
         .from("session_bookings")
-        .update({ status: input.status, coach_id: coachId })
+        .update({
+          status: input.status,
+          coach_id: coachId,
+          ...(input.comment ? { coach_reply: input.comment } : {}),
+        })
         .eq("id", input.id);
       if (error?.code === OVERLAP) {
         throw new Error("You already have another session at that time.");
