@@ -15,7 +15,7 @@ import { BadgesModal } from "@/components/dp/badges-modal";
 import { CoachAssignedCard } from "@/components/dp/coach-plan-editor";
 import { HomeRow, HomeTile, PhotoCard } from "@/components/dp/home-parts";
 import { SOFT_BUTTON } from "@/components/dp/plain";
-import { photoFor } from "@/components/dp/sport-photos";
+import { FIRST_PHOTO, photosForWeek } from "@/components/dp/sport-photos";
 import { useAuth } from "@/lib/auth-context";
 import { formatDay, formatTime, isOpen, useBookings } from "@/lib/bookings";
 import { useCheckIns, usePlanAccess } from "@/lib/coaching";
@@ -69,6 +69,12 @@ function ClientHome() {
   );
   const sessionDay = (now.getDay() + (wait ?? 0)) % 7;
   const session = plan.find((s) => s.day === DAYS[sessionDay]);
+  // "Max strength — Lower" is a big name with a small one.
+  const [name, kind] = session?.title.split(" — ") ?? [];
+  const photos = photosForWeek(
+    plan.map((s) => s.title),
+    c.onboarding?.sport,
+  );
   const doneToday = stats.lastActiveDate === dayKey();
 
   const eaten = c.food.filter((f) => f.date === todayKey()).reduce((sum, f) => sum + f.kcal, 0);
@@ -104,7 +110,7 @@ function ClientHome() {
         <div className="flex flex-col gap-3">
           {!c.onboarding ? (
             <PhotoCard
-              photo={photoFor(undefined)}
+              photo={FIRST_PHOTO}
               small="First"
               title="A few questions"
               detail="So your plan fits you."
@@ -114,7 +120,7 @@ function ClientHome() {
           ) : (
             session && (
               <PhotoCard
-                photo={photoFor(c.onboarding.sport)}
+                photo={photos[plan.indexOf(session)] ?? FIRST_PHOTO}
                 small={
                   wait === 0
                     ? doneToday
@@ -122,8 +128,10 @@ function ClientHome() {
                       : "Today"
                     : `Rest today. Next: ${DAY_NAMES[sessionDay]}`
                 }
-                title={session.title.replace(" — ", ": ")}
-                detail={`${session.minutes} min, ${session.exercises.length} exercises`}
+                title={name ?? ""}
+                detail={[kind, `${session.minutes} min`, `${session.exercises.length} exercises`]
+                  .filter(Boolean)
+                  .join(", ")}
                 button={wait === 0 && !doneToday ? "Start" : "Look"}
                 link={{ to: "/workouts" }}
               />

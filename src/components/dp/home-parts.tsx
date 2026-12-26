@@ -22,10 +22,10 @@ export function PhotoCard({
   return (
     <Link
       {...link}
-      className="relative flex min-h-72 flex-col justify-end overflow-hidden rounded-3xl bg-black p-5 text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-gold lg:min-h-[30rem] lg:p-8"
+      className="relative flex min-h-[25rem] flex-col justify-end overflow-hidden rounded-3xl bg-black p-5 text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-gold lg:min-h-[30rem] lg:p-8"
     >
-      <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <span className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
+      <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+      <span className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
       <span className="relative font-semibold">{small}</span>
       <span className="dp-wide relative mt-1.5 text-3xl lg:text-4xl">{title}</span>
       <span className="relative mt-2 text-neutral-200">{detail}</span>
