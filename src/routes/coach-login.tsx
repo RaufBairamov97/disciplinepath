@@ -55,7 +55,7 @@ function CoachLogin() {
     if (!(await isCoach(data.user.id))) {
       await supabase.auth.signOut();
       setBusy(false);
-      setError("This account doesn't have coach access. Use the client login instead.");
+      setError("This account doesn't have coach access. Use the normal login instead.");
       return;
     }
     toast.success("Welcome, coach");
@@ -104,7 +104,7 @@ function CoachLogin() {
             to="/auth"
             className="inline-flex min-h-11 items-center underline underline-offset-4"
           >
-            Client login
+            Login
           </Link>
         </p>
       </form>

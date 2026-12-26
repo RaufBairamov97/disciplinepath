@@ -112,7 +112,7 @@ function AuthPage() {
     <SplitScreen brandBar>
       <div className="flex flex-1 flex-col lg:justify-center">
         <h1 className="dp-wide text-3xl xl:text-4xl">
-          {joining ? "Create your account" : "Client login"}
+          {joining ? "Create your account" : "Login"}
         </h1>
 
         {!joining && signedUpEmail && (
