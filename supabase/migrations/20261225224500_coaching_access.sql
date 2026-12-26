@@ -1,4 +1,4 @@
--- Coaching (check-ins, notes, messages) comes with the $45 and $75 plans.
+-- Coaching (check-ins, notes, messages) comes with the $45 and $125 plans.
 -- The rules live here so they hold no matter what the browser sends.
 
 -- 1. What each person pays. Written by the server only.

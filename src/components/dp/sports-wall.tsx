@@ -36,7 +36,7 @@ const ROWS: Sport[][] = [
 function SportTile({ sport }: { sport: Sport }) {
   return (
     <div className="relative mr-2 aspect-[3/4] h-full shrink-0 overflow-hidden rounded-2xl bg-neutral-900 lg:mr-3 lg:rounded-3xl">
-      <img src={sport.photo} alt="" className="h-full w-full object-cover" />
+      <img src={sport.photo} alt="" loading="lazy" className="h-full w-full object-cover" />
       <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black via-black/80 to-transparent lg:h-24" />
       <p className="dp-wide absolute bottom-3.5 left-4 text-lg text-white lg:bottom-5 lg:left-5 lg:text-2xl">
         {sport.name}

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MAIN_BUTTON, SOFT_BUTTON } from "@/components/dp/plain";
 import { SportsWall } from "@/components/dp/sports-wall";
 import { useDP } from "@/lib/dp-store";
 
@@ -21,12 +22,6 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-const MAIN_BUTTON =
-  "flex min-h-16 w-full items-center justify-center rounded-full bg-black px-6 text-lg font-semibold text-gold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
-
-const LOGIN_BUTTON =
-  "flex min-h-14 items-center justify-center rounded-full bg-neutral-100 font-semibold transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
-
 function Landing() {
   const { state } = useDP();
   const home = state.user?.role === "coach" ? ("/coach" as const) : ("/dashboard" as const);
@@ -46,14 +41,14 @@ function Landing() {
           </Link>
         ) : (
           <>
-            <Link to="/demo" className={MAIN_BUTTON}>
+            <Link to="/start" className={MAIN_BUTTON}>
               Start free week
             </Link>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <Link to="/auth" className={LOGIN_BUTTON}>
+              <Link to="/auth" className={SOFT_BUTTON}>
                 Client login
               </Link>
-              <Link to="/coach-login" className={LOGIN_BUTTON}>
+              <Link to="/coach-login" className={SOFT_BUTTON}>
                 Coach login
               </Link>
             </div>

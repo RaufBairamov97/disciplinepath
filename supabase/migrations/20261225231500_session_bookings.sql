@@ -1,4 +1,4 @@
--- In-person sessions. Clients on the $75 plan ask for a time and place; the
+-- In-person sessions. Clients on the $125 plan ask for a time and place; the
 -- coach confirms or declines.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
@@ -9,7 +9,7 @@ AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.member_plans
     WHERE user_id = auth.uid()
-      AND monthly_amount >= 75
+      AND monthly_amount >= 125
       AND (valid_until IS NULL OR valid_until > now())
   )
 $$;

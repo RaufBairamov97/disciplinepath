@@ -110,14 +110,17 @@ export const ASSESSMENT_QUESTION_COUNT = 20;
 
 export function AssessmentWizard({
   submitLabel = "Save & continue",
+  known,
   onComplete,
 }: {
   submitLabel?: string;
+  /** Answers from the joining pages. Those questions are not asked again. */
+  known?: { goal: string; sport: string; days: string } | undefined;
   onComplete: (data: Onboarding) => void;
 }) {
   const [step, setStep] = React.useState(0);
-  const [goal, setGoal] = React.useState("fat-loss");
-  const [sport, setSport] = React.useState("");
+  const [goal, setGoal] = React.useState(known?.goal ?? "fat-loss");
+  const [sport, setSport] = React.useState(known?.sport ?? "");
   const [experience, setExperience] = React.useState("Intermediate");
   const [age, setAge] = React.useState("28");
   const [weight, setWeight] = React.useState("80");
@@ -125,7 +128,7 @@ export function AssessmentWizard({
   const [activityLevel, setActivity] = React.useState("moderate");
   const [sleepHours, setSleep] = React.useState([7]);
   const [bodyType, setBodyType] = React.useState("mesomorph");
-  const [days, setDays] = React.useState("4 days");
+  const [days, setDays] = React.useState(known?.days ?? "4 days");
   const [sessionLength, setSessionLength] = React.useState("60 min");
   const [location, setLocation] = React.useState("Full gym");
   const [diet, setDiet] = React.useState("No restrictions");
@@ -142,7 +145,7 @@ export function AssessmentWizard({
   const [healthConsent, setHealthConsent] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const ageValid = Number(age) > 12 && Number(age) < 100;
+  const ageValid = Number(age) >= 18 && Number(age) < 100;
   const heightValid = Number(height) > 100 && Number(height) < 250;
   const weightValid = Number(weight) > 25 && Number(weight) < 300;
 
@@ -193,6 +196,8 @@ export function AssessmentWizard({
     hint?: string;
     node: React.ReactNode;
     canContinue?: boolean;
+    /** Already answered on the joining pages. */
+    skip?: boolean;
   };
 
   const grid = (
@@ -213,11 +218,12 @@ export function AssessmentWizard({
     </div>
   );
 
-  const questions: Question[] = [
+  const allQuestions: Question[] = [
     {
       section: "Goal",
       title: "What is your primary fitness goal?",
       node: grid(GOALS, goal, setGoal),
+      skip: !!known,
     },
     {
       section: "Goal",
@@ -231,6 +237,7 @@ export function AssessmentWizard({
         />
       ),
       canContinue: sport.trim().length > 0,
+      skip: !!known,
     },
     {
       section: "Goal",
@@ -240,6 +247,7 @@ export function AssessmentWizard({
     {
       section: "Body",
       title: "How old are you?",
+      hint: "You need to be 18 or older.",
       node: <Input type="number" value={age} onChange={(e) => setAge(e.target.value)} />,
       canContinue: ageValid,
     },
@@ -290,6 +298,7 @@ export function AssessmentWizard({
       section: "Training",
       title: "How many days a week can you train?",
       node: grid(DAYS, days, setDays),
+      skip: !!known,
     },
     {
       section: "Training",
@@ -426,6 +435,7 @@ export function AssessmentWizard({
     },
   ];
 
+  const questions = allQuestions.filter((q) => !q.skip);
   const total = questions.length;
   const current = questions[Math.min(step, total - 1)]!;
   const isLast = step === total - 1;

@@ -26,6 +26,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SessionRouteImport } from './routes/session'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as SummaryRouteImport } from './routes/summary'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -133,6 +134,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SubscribeRoute = SubscribeRouteImport.update({
@@ -274,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/session': typeof SessionRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/start': typeof StartRoute
   '/subscribe': typeof SubscribeRoute
   '/summary': typeof SummaryRoute
   '/terms': typeof TermsRoute
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/session': typeof SessionRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/start': typeof StartRoute
   '/subscribe': typeof SubscribeRoute
   '/summary': typeof SummaryRoute
   '/terms': typeof TermsRoute
@@ -359,6 +367,7 @@ export interface FileRoutesById {
   '/session': typeof SessionRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/start': typeof StartRoute
   '/subscribe': typeof SubscribeRoute
   '/summary': typeof SummaryRoute
   '/terms': typeof TermsRoute
@@ -403,6 +412,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/settings'
     | '/sitemap.xml'
+    | '/start'
     | '/subscribe'
     | '/summary'
     | '/terms'
@@ -445,6 +455,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/settings'
     | '/sitemap.xml'
+    | '/start'
     | '/subscribe'
     | '/summary'
     | '/terms'
@@ -487,6 +498,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/settings'
     | '/sitemap.xml'
+    | '/start'
     | '/subscribe'
     | '/summary'
     | '/terms'
@@ -530,6 +542,7 @@ export interface RootRouteChildren {
   SessionRoute: typeof SessionRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  StartRoute: typeof StartRoute
   SubscribeRoute: typeof SubscribeRoute
   SummaryRoute: typeof SummaryRoute
   TermsRoute: typeof TermsRoute
@@ -674,6 +687,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/subscribe': {
@@ -858,6 +878,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionRoute: SessionRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  StartRoute: StartRoute,
   SubscribeRoute: SubscribeRoute,
   SummaryRoute: SummaryRoute,
   TermsRoute: TermsRoute,

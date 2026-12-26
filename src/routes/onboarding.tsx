@@ -5,6 +5,7 @@ import { DPMark } from "@/components/dp/motivation";
 import { LoadingScreen } from "@/components/dp/app-shell";
 import { AssessmentWizard } from "@/components/dp/assessment-wizard";
 import { useDP } from "@/lib/dp-store";
+import { assessmentFrom, clearJoinChoice, readJoinChoice } from "@/lib/join-choice";
 
 export const Route = createFileRoute("/onboarding")({
   staticData: { sitemap: false },
@@ -34,6 +35,11 @@ function OnboardingPage() {
     if (ready && authReady && !state.user) navigate({ to: "/auth" });
   }, [ready, authReady, state.user, navigate]);
 
+  const known = React.useMemo(() => {
+    const choice = ready ? readJoinChoice() : null;
+    return choice ? assessmentFrom(choice) : undefined;
+  }, [ready]);
+
   if (!ready || !authReady) return <LoadingScreen label="Preparing your onboarding…" />;
 
   return (
@@ -52,10 +58,12 @@ function OnboardingPage() {
         <div className="mt-4">
           <AssessmentWizard
             submitLabel="Save & continue"
+            known={known}
             onComplete={(data) => {
               // Consent is recorded (versioned + timestamped) BEFORE any health data is written.
               grantHealthConsent();
               setOnboarding(data);
+              clearJoinChoice();
               toast.success("Assessment saved. Here is what DP builds for you.");
               navigate({ to: "/summary" });
             }}

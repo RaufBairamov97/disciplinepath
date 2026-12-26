@@ -462,6 +462,75 @@ function applyProgression(ex: Exercise, phaseIndex: number): Exercise {
 }
 
 /* ------------------------------------------------------------------ */
+/* Training days                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Which days people train, by how many days a week they picked (3 to 5). */
+export const WEEK_DAYS: Record<number, string[]> = {
+  3: ["Mon", "Wed", "Fri"],
+  4: ["Mon", "Tue", "Thu", "Sat"],
+  5: ["Mon", "Tue", "Wed", "Fri", "Sat"],
+};
+
+/** Sessions to drop first when someone trains fewer days than the split has. */
+const DROP_FIRST = [
+  "Upper — Hypertrophy volume",
+  "Legs — Posterior chain",
+  "Conditioning — Zone 2",
+  "Power & speed",
+  "Lower + Conditioning",
+  "Cardio + mobility",
+];
+
+/** Easy days that fill the week when someone trains more days than the split has. */
+const EASY_DAYS: Split = [
+  {
+    day: "",
+    title: "Easy cardio + mobility",
+    focus: "Recovery and range of motion",
+    minutes: 35,
+    exercises: [
+      { name: "Zone 2 cardio (bike / incline walk)", sets: 1, reps: "25 min easy", rest: 0 },
+      { name: "Hip flexor + thoracic mobility flow", sets: 2, reps: "5 min", rest: 30 },
+    ],
+  },
+  {
+    day: "",
+    title: "Core + mobility",
+    focus: "Trunk strength and recovery",
+    minutes: 30,
+    exercises: [
+      { name: "Dead bug", sets: 3, reps: "10 / side", rest: 45 },
+      { name: "Pallof press", sets: 3, reps: "10 / side", rest: 45 },
+      { name: "Hip flexor + thoracic mobility flow", sets: 2, reps: "5 min", rest: 30 },
+    ],
+  },
+];
+
+/** The questionnaire keeps the answer in its notes, e.g. "Training days: 4 days". */
+function chosenDays(o: Onboarding | null): number | null {
+  const match = /Training days: (\d)/.exec(o?.otherConditions ?? "");
+  return match ? Math.min(5, Number(match[1])) : null;
+}
+
+function fitToDays(split: Split, days: number | null): Split {
+  const week = days ? WEEK_DAYS[days] : null;
+  if (!week) return split;
+  let sessions = split;
+  for (const title of DROP_FIRST) {
+    if (sessions.length <= week.length) break;
+    sessions = sessions.filter((s) => s.title !== title);
+  }
+  sessions = sessions.slice(0, week.length);
+  for (const easy of EASY_DAYS) {
+    // Midweek, so hard sessions are not back to back.
+    if (sessions.length < week.length)
+      sessions = [...sessions.slice(0, 2), easy, ...sessions.slice(2)];
+  }
+  return sessions.map((s, i) => ({ ...s, day: week[i] ?? s.day }));
+}
+
+/* ------------------------------------------------------------------ */
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -475,7 +544,7 @@ export function buildPlan(o: Onboarding | null): Session[] {
   const phase = currentPhase(o);
   const sport = (o?.sport ?? "").trim();
 
-  const split = splitForGoal(goal).map((s) => ({
+  const split = fitToDays(splitForGoal(goal), chosenDays(o)).map((s) => ({
     ...s,
     exercises: s.exercises.length ? s.exercises : sportBlock(sport),
   }));
