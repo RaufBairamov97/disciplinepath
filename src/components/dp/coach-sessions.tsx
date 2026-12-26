@@ -160,6 +160,7 @@ const dayOf = (at: string | Date) => new Date(at).toDateString();
 export function CoachCalendar({ userId }: { userId: string | undefined }) {
   const { bookings, confirmed, nameFor, busy, send } = useCoachSessions(userId);
   const [picked, setPicked] = React.useState<Date | undefined>();
+  const [month, setMonth] = React.useState<Date | undefined>();
   const day = picked ?? (confirmed[0] ? new Date(confirmed[0].starts_at) : new Date());
   const that = confirmed.filter((b) => dayOf(b.starts_at) === dayOf(day));
   const times = [...new Set(that.map((b) => b.starts_at))];
@@ -172,12 +173,12 @@ export function CoachCalendar({ userId }: { userId: string | undefined }) {
       ) : (
         <>
           <Calendar
-            key={bookings.isSuccess ? "ready" : "loading"}
             mode="single"
             required
             selected={day}
             onSelect={setPicked}
-            defaultMonth={day}
+            month={month ?? day}
+            onMonthChange={setMonth}
             showOutsideDays={false}
             modifiers={{ booked: confirmed.map((b) => new Date(b.starts_at)) }}
             modifiersClassNames={{
