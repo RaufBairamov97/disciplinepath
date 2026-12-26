@@ -5,12 +5,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { changePlan, describe, findMember, startCheckout } from "@/lib/api/billing.server";
 import { logger, serializeError } from "@/lib/api/logger.server";
 import { recordStripePlan } from "@/lib/api/member-plans.server";
+import { siteUrl } from "@/lib/api/site-url.server";
 import { PLAN_AMOUNTS } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe.server";
 
 function originFromRequest(): string {
-  const origin = getRequestHeader("origin");
-  return origin || "https://dspn.lovable.app";
+  return getRequestHeader("origin") || siteUrl();
 }
 
 async function memberFrom(context: {

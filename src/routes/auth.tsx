@@ -7,7 +7,7 @@ import { SignInHelp } from "@/components/dp/signin-help";
 import { useDP } from "@/lib/dp-store";
 import { hasAccess } from "@/lib/dp-access";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
+import { SOCIAL_LOGINS, socialLogin, type SocialProvider } from "@/lib/social-login";
 import { emailSchema, firstIssue, nameSchema, passwordSchema } from "@/lib/dp-validation";
 
 export const Route = createFileRoute("/auth")({
@@ -92,11 +92,9 @@ function AuthPage() {
     setTab("login");
   };
 
-  const social = async (provider: "google" | "apple") => {
+  const social = async (provider: SocialProvider) => {
     setBusy(provider);
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: redirect ? returnUrl() : window.location.origin,
-    });
+    const result = await socialLogin(provider, redirect ? returnUrl() : window.location.origin);
     if (result.error) {
       setBusy(null);
       toast.error("Sign-in failed", { description: String(result.error) });
@@ -149,7 +147,7 @@ function AuthPage() {
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
-          {(["google", "apple"] as const).map((provider) => (
+          {SOCIAL_LOGINS.map((provider) => (
             <button
               key={provider}
               type="button"
