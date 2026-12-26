@@ -22,8 +22,10 @@ import { useCheckIns, usePlanAccess } from "@/lib/coaching";
 import { isTrial, trialDaysLeft } from "@/lib/dp-access";
 import { todayKey, useDP } from "@/lib/dp-store";
 import { buildPlan } from "@/lib/dp-workouts";
-import { badgeById, dayKey } from "@/lib/gamification";
+import { badgeById } from "@/lib/gamification";
 import { BOOKING_MIN, COACHING_MIN, NUTRITION_MIN } from "@/lib/plans";
+import { DAY_NAMES, isDone, nextSession } from "@/lib/training-week";
+import { useFinishWorkout } from "@/lib/use-finish-workout";
 import { useUnreadMessages } from "@/lib/use-messaging";
 import { useStreak } from "@/lib/use-streak";
 import { cn } from "@/lib/utils";
@@ -41,8 +43,6 @@ export const Route = createFileRoute("/dashboard")({
   component: ClientHome,
 });
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function ClientHome() {
@@ -50,7 +50,8 @@ function ClientHome() {
   const { state } = useDP();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { stats, recordActivity, isRecording } = useStreak();
+  const { stats } = useStreak();
+  const { finish, isSaving } = useFinishWorkout();
   const [badgesOpen, setBadgesOpen] = React.useState(false);
   const food = usePlanAccess(NUTRITION_MIN).data;
   const coaching = usePlanAccess(COACHING_MIN).data;
@@ -64,19 +65,16 @@ function ClientHome() {
   const c = state.client;
   const now = new Date();
   const plan = buildPlan(c.onboarding);
-  // Today's session, or the next training day after a rest day.
-  const wait = [0, 1, 2, 3, 4, 5, 6].find((n) =>
-    plan.some((s) => s.day === DAYS[(now.getDay() + n) % 7]),
-  );
-  const sessionDay = (now.getDay() + (wait ?? 0)) % 7;
-  const session = plan.find((s) => s.day === DAYS[sessionDay]);
+  const next = nextSession(plan, now);
+  const session = next?.session;
   // "Max strength — Lower" is a big name with a small one.
   const [name, kind] = session?.title.split(" — ") ?? [];
   const photos = photosForWeek(
     plan.map((s) => s.title),
     c.onboarding?.sport,
   );
-  const doneToday = stats.lastActiveDate === dayKey();
+  const doneToday = next?.today && isDone(c.completedWorkouts, next.session.day, now);
+  const startNow = next?.today && !doneToday;
 
   const eaten = c.food.filter((f) => f.date === todayKey()).reduce((sum, f) => sum + f.kcal, 0);
   const left = c.macros ? Math.round(c.macros.kcal - eaten) : null;
@@ -93,10 +91,10 @@ function ClientHome() {
       : `From $${from} a month`;
   const daysLeft = trialDaysLeft(c.payment);
 
-  const markDone = async () => {
+  const markDone = async (day: string) => {
     try {
-      const result = await recordActivity("workout");
-      const badge = result.unlockedNow[0];
+      const result = await finish(day);
+      const badge = result?.unlockedNow[0];
       toast.success(badge ? `New badge: ${badgeById(badge)?.title ?? badge}` : "Well done.");
     } catch {
       toast.error("It was not saved. Please try again.");
@@ -124,34 +122,37 @@ function ClientHome() {
               link={{ to: "/onboarding" }}
             />
           ) : (
+            next &&
             session && (
               <PhotoCard
                 photo={photos[plan.indexOf(session)] ?? FIRST_PHOTO}
                 small={
-                  wait === 0
+                  next.today
                     ? doneToday
                       ? "Done today"
                       : "Today"
-                    : `Rest today. Next: ${DAY_NAMES[sessionDay]}`
+                    : `Rest today. Next: ${DAY_NAMES[session.day]}`
                 }
                 title={name ?? ""}
                 detail={[kind, `${session.minutes} min`, `${session.exercises.length} exercises`]
                   .filter(Boolean)
                   .join(", ")}
-                button={wait === 0 && !doneToday ? "Start" : "Look"}
-                link={{ to: "/workouts" }}
+                button={startNow ? "Start" : "Look"}
+                link={
+                  startNow ? { to: "/session", search: { day: session.day } } : { to: "/workouts" }
+                }
               />
             )
           )}
-          {c.onboarding && wait === 0 && !doneToday && (
+          {c.onboarding && startNow && session && (
             <button
               type="button"
               className={cn(SOFT_BUTTON, "min-h-14 gap-2")}
-              disabled={isRecording}
-              onClick={() => void markDone()}
+              disabled={isSaving}
+              onClick={() => void markDone(session.day)}
             >
               <Check className="size-5" aria-hidden />
-              {isRecording ? "Saving…" : "I did it"}
+              {isSaving ? "Saving…" : "I did it"}
             </button>
           )}
         </div>

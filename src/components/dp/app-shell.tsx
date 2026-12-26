@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {isCoach && <span className="text-sm text-white">{t("Coach")}</span>}
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex">{links()}</nav>
+          <nav className="hidden items-center gap-1 lg:flex">{links()}</nav>
 
           <div className="flex items-center gap-2">
             <span className="hidden text-xs text-neutral-300 lg:inline">{state.user?.name}</span>
@@ -138,7 +138,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-11 w-11 hover:bg-white/10 hover:text-white md:hidden"
+                  className="h-11 w-11 hover:bg-white/10 hover:text-white lg:hidden"
                   aria-label={t("Open menu")}
                 >
                   <Menu className="h-4 w-4" />
@@ -155,11 +155,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main id="dp-main" className="mx-auto max-w-6xl px-4 py-6 pb-28 md:pb-6">
+      <main id="dp-main" className="mx-auto max-w-6xl px-4 py-6 pb-28 lg:pb-6">
         <DPErrorBoundary>{children}</DPErrorBoundary>
       </main>
 
-      <footer className="mt-12 border-t border-border py-6 pb-24 md:pb-6">
+      <footer className="mt-12 border-t border-border py-6 pb-24 lg:pb-6">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-muted-foreground">
           <p className="dp-kicker">DP · DISC · DISCIP · SD</p>
           <p>{t("DP is coaching guidance, not medical care.")}</p>
@@ -178,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {nav.length > 0 && (
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur lg:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
           <div className="mx-auto grid max-w-md grid-cols-4">

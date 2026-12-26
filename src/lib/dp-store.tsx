@@ -19,6 +19,7 @@ import {
   type Waiver,
 } from "./dp-types";
 import { demoClientState } from "./dp-demo";
+import { doneThisWeek } from "./training-week";
 import { fetchWaiver } from "./dp-waivers";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -163,7 +164,10 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       const today = new Date().toISOString().slice(0, 10);
       const kcalFor = (d: string) =>
         c.food.filter((f) => f.date.slice(0, 10) === d).reduce((a, f) => a + f.kcal, 0);
-      days.set(today, { ...days.get(today), workouts_completed: c.completedWorkouts.length });
+      days.set(today, {
+        ...days.get(today),
+        workouts_completed: doneThisWeek(c.completedWorkouts),
+      });
       const rows = [...days.entries()].slice(-60).map(([day, v]) => ({
         user_id: u.user!.id,
         day,

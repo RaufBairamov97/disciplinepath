@@ -1,516 +1,282 @@
 import * as React from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  Pause,
-  Play,
-  Repeat,
-  RotateCcw,
-  WifiOff,
-} from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Check, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
-import { apiClient, ApiClientError } from "@/lib/api/client";
-import { recommendWorkoutPlan, type WorkoutPlan } from "@/lib/workout-library";
-import type { SubstituteCandidate } from "@/lib/workout-library";
-import {
-  buildSession,
-  workoutCache,
-  type ActiveSession,
-  type SessionExercise,
-} from "@/lib/workout-session-cache";
+import { z } from "zod";
+import { LoadingScreen, useDPGate } from "@/components/dp/app-shell";
+import { MAIN_BUTTON, SOFT_BUTTON } from "@/components/dp/plain";
+import { usePlanAccess } from "@/lib/coaching";
+import { useDP } from "@/lib/dp-store";
+import { buildPlan } from "@/lib/dp-workouts";
+import { showExercises, type ShownExercise } from "@/lib/exercise-guide";
+import { badgeById } from "@/lib/gamification";
+import { COACHING_MIN } from "@/lib/plans";
+import { dateInWeek, nextSession } from "@/lib/training-week";
+import { useFinishWorkout } from "@/lib/use-finish-workout";
 import { cn } from "@/lib/utils";
+import { loadProgress, saveProgress, type WorkoutProgress } from "@/lib/workout-session-cache";
 
 export const Route = createFileRoute("/session")({
   staticData: { sitemap: false },
+  validateSearch: z.object({ day: z.string().optional().catch(undefined) }),
   head: () => ({
     meta: [
-      { title: "Active session — DP" },
-      {
-        name: "description",
-        content:
-          "Run your DP session live: demo previews, target sets and reps, a rest timer and one-tap exercise swaps that respect your equipment.",
-      },
-      { property: "og:title", content: "Active session — DP" },
-      {
-        property: "og:description",
-        content: "Live workout execution with rest timers, set logging and offline caching.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { title: "Your workout — DP" },
+      { name: "description", content: "Your workout, one exercise at a time." },
+      { property: "og:title", content: "Your workout — DP" },
+      { property: "og:description", content: "Your workout, one exercise at a time." },
     ],
   }),
   component: SessionPage,
 });
 
-/** Offline-first plan: cache first paint, refresh from the API when online. */
-function useRecommendedPlan() {
-  const [cached, setCached] = React.useState<WorkoutPlan | null>(null);
-  const [cacheChecked, setCacheChecked] = React.useState(false);
-
-  React.useEffect(() => {
-    void workoutCache.loadPlan().then((entry) => {
-      if (entry?.plan) setCached(entry.plan);
-      setCacheChecked(true);
-    });
-  }, []);
-
-  const query = useQuery({
-    queryKey: ["workouts", "recommended"],
-    queryFn: async () => {
-      const res = await apiClient.get<{ data: { plan: WorkoutPlan } }>("/v1/workouts/recommended");
-      const plan = res?.data?.plan;
-      if (!plan) throw new Error("No plan returned");
-      await workoutCache.savePlan(plan);
-      return plan;
-    },
-    enabled: cacheChecked,
-    retry: false,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const fallback = React.useMemo(
-    () =>
-      recommendWorkoutPlan({
-        goal: "general-health",
-        experienceLevel: "beginner",
-        equipment: ["bodyweight"],
-      }),
-    [],
-  );
-
-  const plan = query.data ?? cached ?? (query.isError ? fallback : null);
-  const offline = !query.data && (Boolean(cached) || query.isError);
-
-  return { plan, offline, loading: !cacheChecked || (query.isLoading && !cached) };
-}
-
-function useRestTimer() {
-  const [remaining, setRemaining] = React.useState(0);
-  const [running, setRunning] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setRemaining((r) => {
-        if (r <= 1) {
-          setRunning(false);
-          return 0;
-        }
-        return r - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
-
-  return {
-    remaining,
-    running,
-    start: (seconds: number) => {
-      setRemaining(seconds);
-      setRunning(true);
-    },
-    toggle: () => setRunning((r) => !r),
-    reset: () => {
-      setRemaining(0);
-      setRunning(false);
-    },
-  };
-}
-
-function formatClock(total: number) {
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-function ExercisePreview({ exercise }: { exercise: SessionExercise }) {
-  if (exercise.videoUrl) {
-    return (
-      <video
-        key={exercise.videoUrl}
-        className="aspect-video w-full bg-black object-cover"
-        src={exercise.videoUrl}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="auto"
-      />
-    );
-  }
-  return (
-    <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 border border-border bg-surface px-6 text-center">
-      <p className="dp-kicker">{exercise.primaryMuscle}</p>
-      <p className="dp-display text-xl font-black uppercase">{exercise.name}</p>
-      <p className="max-w-sm text-xs text-muted-foreground">{exercise.cue}</p>
-    </div>
-  );
-}
-
+/** The workout runs from the same plan as the workout page, with the same changes for injuries. */
 function SessionPage() {
-  const gate = useDPGate({ requireFunnel: true });
-  const { plan, offline, loading } = useRecommendedPlan();
-  const [session, setSession] = React.useState<ActiveSession | null>(null);
-  const [restored, setRestored] = React.useState(false);
-  const [swapOpen, setSwapOpen] = React.useState(false);
-  const [swapLoading, setSwapLoading] = React.useState(false);
-  const [candidates, setCandidates] = React.useState<SubstituteCandidate[]>([]);
-  const timer = useRestTimer();
+  const { ready, allowed } = useDPGate({ requireRole: "client" });
+  const { state } = useDP();
+  const { day } = Route.useSearch();
+  if (!ready || !allowed || !state.user) return <LoadingScreen />;
 
-  // Restore a cached session on mount so a reload mid-workout loses nothing.
-  React.useEffect(() => {
-    void workoutCache.loadSession().then((s) => {
-      if (s && !s.completed) setSession(s);
-      setRestored(true);
-    });
-  }, []);
+  const plan = buildPlan(state.client.onboarding);
+  const session = plan.find((s) => s.day === day) ?? nextSession(plan)?.session;
+  if (!session) return <LoadingScreen />;
+  return (
+    <Workout
+      key={session.day}
+      userId={state.user.id}
+      day={session.day}
+      exercises={showExercises(session.exercises)}
+    />
+  );
+}
 
-  // Persist every change straight to the offline cache.
-  const persist = React.useCallback((next: ActiveSession) => {
-    setSession(next);
-    void workoutCache.saveSession(next);
-  }, []);
+function Workout({
+  userId,
+  day,
+  exercises,
+}: {
+  userId: string;
+  day: string;
+  exercises: ShownExercise[];
+}) {
+  const [progress, setProgress] = React.useState<WorkoutProgress>(() => {
+    const date = dateInWeek(day);
+    const saved = loadProgress(userId, date);
+    return saved && saved.exercise < exercises.length
+      ? saved
+      : { userId, date, exercise: 0, setsDone: 0, totalSets: 0, restUntil: null };
+  });
+  const navigate = useNavigate();
+  const [finished, setFinished] = React.useState(false);
+  const { finish, isSaving } = useFinishWorkout();
 
-  const current = session?.exercises[session.currentIndex] ?? null;
-
-  const startDay = (dayId: string) => {
-    const day = plan?.days.find((d) => d.id === dayId);
-    if (!day) return;
-    persist(buildSession(day));
-    timer.reset();
+  const go = (next: Partial<WorkoutProgress>) => {
+    const all = { ...progress, ...next };
+    setProgress(all);
+    saveProgress(all);
   };
 
-  const updateCurrent = (patch: (ex: SessionExercise) => SessionExercise) => {
-    if (!session) return;
-    const exercises = session.exercises.map((ex, i) =>
-      i === session.currentIndex ? patch(ex) : ex,
-    );
-    persist({ ...session, exercises, updatedAt: new Date().toISOString() });
-  };
+  const { exercise: index, setsDone, totalSets, restUntil } = progress;
+  const exercise = exercises[index]!;
+  const isLast = index === exercises.length - 1;
 
-  const completeSet = (setIndex: number) => {
-    if (!current) return;
-    const wasDone = current.logs[setIndex]?.done ?? false;
-    updateCurrent((ex) => ({
-      ...ex,
-      logs: ex.logs.map((log, i) => (i === setIndex ? { ...log, done: !log.done } : log)),
-    }));
-    if (!wasDone) timer.start(current.restSeconds);
-  };
-
-  const openSwap = async () => {
-    if (!current) return;
-    setSwapOpen(true);
-    setSwapLoading(true);
+  const end = async (sets: number) => {
+    // Skipped everything: that is not a workout.
+    if (sets === 0) {
+      saveProgress(null);
+      void navigate({ to: "/workouts" });
+      return;
+    }
     try {
-      const res = await apiClient.post<{ data: { substitutes: SubstituteCandidate[] } }>(
-        "/v1/exercises/substitutes",
-        {
-          exerciseId: current.exerciseId,
-          equipment: plan?.equipment,
-        },
-      );
-      setCandidates(res?.data?.substitutes ?? []);
-    } catch (error) {
-      // Offline or unauthenticated: swap from the local catalogue instead.
-      const { findSubstitutes } = await import("@/lib/workout-library");
-      setCandidates(
-        findSubstitutes({
-          exerciseId: current.exerciseId,
-          equipment: plan?.equipment ?? ["bodyweight"],
-          experienceLevel: plan?.experienceLevel ?? "beginner",
-          goal: plan?.goal,
-        }),
-      );
-      if (!(error instanceof ApiClientError)) toast.message("Using your offline exercise list.");
-    } finally {
-      setSwapLoading(false);
+      const result = await finish(day);
+      const badge = result?.unlockedNow[0];
+      if (badge) toast.success(`New badge: ${badgeById(badge)?.title ?? badge}`);
+      saveProgress(null);
+      setFinished(true);
+    } catch {
+      // Keeps the last set, so the button can be pressed again.
+      go({ totalSets: sets });
+      toast.error("It was not saved. Please try again.");
     }
   };
 
-  const applySwap = (candidate: SubstituteCandidate) => {
-    if (!current) return;
-    updateCurrent((ex) => ({
-      ...candidate,
-      swappedFrom: ex.name,
-      sets: ex.sets,
-      reps: ex.reps,
-      restSeconds: ex.restSeconds,
-      logs: ex.logs,
-    }));
-    setSwapOpen(false);
-    toast.success(`Swapped to ${candidate.name}.`);
+  const setDone = () => {
+    const sets = totalSets + 1;
+    const rest = exercise.rest > 0 ? Date.now() + exercise.rest * 1000 : null;
+    if (setsDone + 1 < exercise.sets)
+      go({ setsDone: setsDone + 1, totalSets: sets, restUntil: rest });
+    else if (!isLast) go({ exercise: index + 1, setsDone: 0, totalSets: sets, restUntil: rest });
+    else void end(sets);
   };
 
-  const move = (delta: number) => {
-    if (!session) return;
-    const next = Math.min(session.exercises.length - 1, Math.max(0, session.currentIndex + delta));
-    persist({ ...session, currentIndex: next, updatedAt: new Date().toISOString() });
-    timer.reset();
+  const skip = () => {
+    if (!isLast) go({ exercise: index + 1, setsDone: 0, restUntil: null });
+    else void end(totalSets);
   };
 
-  const finish = () => {
-    if (!session) return;
-    void workoutCache.clearSession();
-    setSession(null);
-    toast.success("Session logged. No zero days.");
-  };
+  if (finished) return <Finished />;
 
-  if (!gate.ready || loading || !restored) return <LoadingScreen label="Loading your session…" />;
-
-  const totalSets = session?.exercises.reduce((n, e) => n + e.logs.length, 0) ?? 0;
-  const doneSets =
-    session?.exercises.reduce((n, e) => n + e.logs.filter((l) => l.done).length, 0) ?? 0;
+  const allSets = exercises.reduce((sum, e) => sum + e.sets, 0);
+  const before = exercises.slice(0, index).reduce((sum, e) => sum + e.sets, 0) + setsDone;
 
   return (
-    <AppShell>
-      <div className="space-y-6">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="dp-kicker">Train</p>
-            <h1 className="dp-display text-2xl font-black uppercase">Active session</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Built from your equipment, goal and experience. Everything here works offline once
-              loaded.
-            </p>
-          </div>
-          {offline && (
-            <Badge variant="secondary" className="gap-1">
-              <WifiOff className="h-3 w-3" /> Cached plan
-            </Badge>
-          )}
-        </header>
-
-        {!session && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {plan?.days.map((day) => (
-              <button
-                key={day.id}
-                onClick={() => startDay(day.id)}
-                className="border border-border bg-card p-4 text-left transition-colors hover:border-foreground"
-              >
-                <p className="dp-kicker">{day.focus.join(" · ")}</p>
-                <p className="dp-display text-lg font-black uppercase">{day.title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {day.exercises.length} movements · ~{day.estimatedMinutes} min
-                </p>
-                <p className="mt-3 text-xs font-medium text-foreground">Start session →</p>
-              </button>
-            ))}
-            <div className="sm:col-span-2 border border-border bg-surface p-4 text-xs text-muted-foreground">
-              {plan?.notes.map((note) => (
-                <p key={note}>{note}</p>
-              ))}
-              <Link to="/workouts" className="mt-2 inline-block underline">
-                See the full weekly plan
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {session && current && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>
-                  {session.title} · exercise {session.currentIndex + 1} of{" "}
-                  {session.exercises.length}
-                </span>
-                <span>
-                  {doneSets}/{totalSets} sets
-                </span>
-              </div>
-              <Progress value={totalSets ? (doneSets / totalSets) * 100 : 0} />
-            </div>
-
-            <div className="border border-border bg-card">
-              <ExercisePreview exercise={current} />
-              <div className="space-y-4 p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="dp-kicker">
-                      {current.primaryMuscle} · {current.equipment.replace("-", " ")}
-                    </p>
-                    <h2 className="dp-display text-xl font-black uppercase">{current.name}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {current.sets} × {current.reps} · rest {current.restSeconds}s
-                    </p>
-                    {current.swappedFrom && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Swapped from {current.swappedFrom}
-                      </p>
-                    )}
-                  </div>
-                  <Button variant="secondary" onClick={() => void openSwap()} className="gap-2">
-                    <Repeat className="h-4 w-4" /> Swap exercise
-                  </Button>
-                </div>
-
-                <div className="space-y-2">
-                  {current.logs.map((log, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="w-14 text-xs text-muted-foreground">Set {i + 1}</span>
-                      <Input
-                        inputMode="numeric"
-                        placeholder="reps"
-                        value={log.reps ?? ""}
-                        onChange={(e) =>
-                          updateCurrent((ex) => ({
-                            ...ex,
-                            logs: ex.logs.map((l, li) =>
-                              li === i
-                                ? {
-                                    ...l,
-                                    reps: e.target.value === "" ? null : Number(e.target.value),
-                                  }
-                                : l,
-                            ),
-                          }))
-                        }
-                        className="h-11 flex-1"
-                      />
-                      <Input
-                        inputMode="decimal"
-                        placeholder="kg"
-                        value={log.weightKg ?? ""}
-                        onChange={(e) =>
-                          updateCurrent((ex) => ({
-                            ...ex,
-                            logs: ex.logs.map((l, li) =>
-                              li === i
-                                ? {
-                                    ...l,
-                                    weightKg: e.target.value === "" ? null : Number(e.target.value),
-                                  }
-                                : l,
-                            ),
-                          }))
-                        }
-                        className="h-11 flex-1"
-                      />
-                      <Button
-                        size="icon"
-                        variant={log.done ? "default" : "secondary"}
-                        className="h-11 w-11"
-                        aria-label={`Mark set ${i + 1} complete`}
-                        onClick={() => completeSet(i)}
-                      >
-                        <Check className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-                  <div className="dp-display text-3xl font-black tabular-nums">
-                    {formatClock(timer.remaining)}
-                  </div>
-                  <Button
-                    variant="secondary"
-                    className="gap-2"
-                    onClick={() => timer.start(current.restSeconds)}
-                  >
-                    <RotateCcw className="h-4 w-4" /> Rest {current.restSeconds}s
-                  </Button>
-                  <Button variant="ghost" className="gap-2" onClick={timer.toggle}>
-                    {timer.running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                    {timer.running ? "Pause" : "Resume"}
-                  </Button>
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <Button
-                    variant="ghost"
-                    className="gap-1"
-                    onClick={() => move(-1)}
-                    disabled={session.currentIndex === 0}
-                  >
-                    <ChevronLeft className="h-4 w-4" /> Previous
-                  </Button>
-                  {session.currentIndex === session.exercises.length - 1 ? (
-                    <Button onClick={finish}>Finish session</Button>
-                  ) : (
-                    <Button className="gap-1" onClick={() => move(1)}>
-                      Next <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {session.exercises.map((ex, i) => (
-                <button
-                  key={ex.exerciseId + i}
-                  onClick={() => persist({ ...session, currentIndex: i })}
-                  className={cn(
-                    "border px-3 py-2 text-xs transition-colors",
-                    i === session.currentIndex
-                      ? "border-foreground bg-surface"
-                      : "border-border text-muted-foreground",
-                  )}
-                >
-                  {ex.name}
-                </button>
-              ))}
-            </div>
-
-            <Button variant="ghost" className="text-xs text-muted-foreground" onClick={finish}>
-              End session early
-            </Button>
-          </div>
-        )}
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col bg-white px-4 py-4 text-black lg:px-8">
+      <div className="flex items-center gap-4">
+        <Link
+          to="/workouts"
+          aria-label="Leave the workout"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-neutral-100 hover:bg-neutral-200"
+        >
+          <X className="size-5" aria-hidden />
+        </Link>
+        <div
+          role="progressbar"
+          aria-label="Workout"
+          aria-valuemin={0}
+          aria-valuemax={allSets}
+          aria-valuenow={before}
+          className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-200"
+        >
+          <div
+            className="h-full rounded-full bg-black transition-[width]"
+            style={{ width: `${(before / allSets) * 100}%` }}
+          />
+        </div>
+        <p className="font-semibold tabular-nums">
+          {index + 1} of {exercises.length}
+        </p>
       </div>
 
-      <Dialog open={swapOpen} onOpenChange={setSwapOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Swap exercise</DialogTitle>
-            <DialogDescription>
-              Same muscle group, only kit you have. Sets, reps and rest carry over.
-            </DialogDescription>
-          </DialogHeader>
-          {swapLoading ? (
-            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Finding alternatives…
-            </div>
-          ) : candidates.length === 0 ? (
-            <p className="py-6 text-sm text-muted-foreground">
-              No alternative matches your equipment right now.
-            </p>
+      <div className="mt-4 grid flex-1 grid-rows-[auto_1fr] gap-5 lg:grid-cols-2 lg:grid-rows-1 lg:items-center lg:gap-12">
+        <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-3xl bg-black">
+          {exercise.photo ? (
+            <img
+              src={exercise.photo}
+              alt={`How to do it: ${exercise.name}`}
+              className="h-full w-full object-cover"
+            />
           ) : (
-            <ul className="space-y-2">
-              {candidates.map((c) => (
-                <li key={c.exerciseId}>
-                  <button
-                    onClick={() => applySwap(c)}
-                    className="w-full border border-border p-3 text-left transition-colors hover:border-foreground"
-                  >
-                    <p className="text-sm font-medium text-foreground">{c.name}</p>
-                    <p className="text-xs text-muted-foreground">{c.reason}</p>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <p className="dp-wide p-8 text-center text-2xl text-gold lg:text-4xl">{exercise.tip}</p>
           )}
-        </DialogContent>
-      </Dialog>
-    </AppShell>
+        </div>
+
+        <div className="flex flex-col">
+          {restUntil ? (
+            <Rest
+              key={restUntil}
+              until={restUntil}
+              next={`Next: ${exercise.name}${setsDone > 0 ? `, set ${setsDone + 1}` : ""}`}
+              onMore={() => go({ restUntil: Math.max(restUntil, Date.now()) + 30_000 })}
+              onEnd={() => go({ restUntil: null })}
+            />
+          ) : (
+            <>
+              <h1 className="dp-wide text-3xl lg:text-4xl">{exercise.name}</h1>
+              <p className="mt-2 text-xl font-semibold">{exercise.amount}</p>
+              {exercise.photo && <p className="mt-2 text-neutral-600">{exercise.tip}</p>}
+              {exercise.insteadOf && (
+                <p className="mt-2 font-semibold">Instead of {exercise.insteadOf}</p>
+              )}
+              {exercise.note && <p className="mt-2 text-neutral-600">{exercise.note}</p>}
+              {exercise.sets > 1 && (
+                <div className="mt-5 flex gap-2" aria-hidden>
+                  {Array.from({ length: exercise.sets }, (_, i) => (
+                    <span
+                      key={i}
+                      className={cn(
+                        "flex size-10 items-center justify-center rounded-full font-bold",
+                        i < setsDone ? "bg-black text-gold" : "bg-neutral-100",
+                      )}
+                    >
+                      {i < setsDone ? <Check className="size-5" /> : i + 1}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="mt-auto pt-6">
+                <button type="button" className={MAIN_BUTTON} disabled={isSaving} onClick={setDone}>
+                  {isSaving ? "Saving…" : exercise.sets > 1 ? `Set ${setsDone + 1} done` : "Done"}
+                </button>
+                <button
+                  type="button"
+                  className="mt-2 min-h-12 w-full font-semibold text-neutral-600 hover:text-black"
+                  disabled={isSaving}
+                  onClick={skip}
+                >
+                  Skip this one
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** Counts to a moment, not ticks, so it stays right while the phone is locked. */
+function Rest({
+  until,
+  next,
+  onMore,
+  onEnd,
+}: {
+  until: number;
+  next: string;
+  onMore: () => void;
+  onEnd: () => void;
+}) {
+  const [now, setNow] = React.useState(() => Date.now());
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  const over = left === 0;
+
+  React.useEffect(() => {
+    if (over) {
+      navigator.vibrate?.(300);
+      return;
+    }
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [over]);
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">{over ? "Go" : "Rest"}</h1>
+      <p className="dp-wide mt-1 text-7xl tabular-nums" role="timer">
+        {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+      </p>
+      <p className="mt-3 text-lg text-neutral-600">{next}</p>
+      <div className="mt-auto space-y-2 pt-6">
+        <button type="button" className={MAIN_BUTTON} onClick={onEnd}>
+          {over ? "Start" : "Skip rest"}
+        </button>
+        <button type="button" className={SOFT_BUTTON} onClick={onMore}>
+          30 more seconds
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Finished() {
+  const coaching = usePlanAccess(COACHING_MIN).data;
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center bg-white px-5 py-8 text-center text-black">
+      <span className="mx-auto flex size-28 items-center justify-center rounded-full bg-black text-gold">
+        <Check className="size-14" aria-hidden />
+      </span>
+      <h1 className="dp-wide mt-6 text-4xl">Well done</h1>
+      <p className="mt-2 text-lg text-neutral-600">Your workout is saved.</p>
+      <div className="mt-10 space-y-2">
+        <Link to="/dashboard" className={MAIN_BUTTON}>
+          Home
+        </Link>
+        {coaching && (
+          <Link to="/messages" className={SOFT_BUTTON}>
+            Tell your coach how it went
+          </Link>
+        )}
+      </div>
+    </main>
   );
 }

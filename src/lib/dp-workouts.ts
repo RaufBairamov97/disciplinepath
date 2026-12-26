@@ -28,52 +28,65 @@ function swapForJoints(ex: Exercise, joints: string[]): Exercise {
     return {
       ...ex,
       name: `${ex.name} → Box squat (knee-safe)`,
-      note: "Substituted: reduced knee shear, controlled depth.",
+      note: "Easier on your knees. Only go as low as feels good.",
     };
   }
-  if (has("shoulder") && /overhead|press|snatch|dip/i.test(ex.name)) {
+  if (has("shoulder") && /overhead|(?<!leg |pallof )press|snatch|dip/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} → Landmine press (shoulder-safe)`,
-      note: "Substituted: neutral grip, scapular-friendly path.",
+      note: "Easier on your shoulders.",
     };
   }
   if ((has("back") || has("hip")) && /deadlift|good morning|barbell row/i.test(ex.name)) {
     return {
       ...ex,
-      name: `${ex.name} → Chest-supported row / hip thrust`,
-      note: "Substituted: removes axial spinal loading.",
+      name: `${ex.name} → ${/row/i.test(ex.name) ? "Chest-supported row" : "Hip thrust"}`,
+      note: "Easier on your back.",
     };
   }
   if (has("wrist") && /push-up|press|clean/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} (neutral handles)`,
-      note: "Neutral grip to spare the wrist.",
+      note: "Hold handles, so your wrists stay straight.",
     };
   }
   if (has("ankle") && /jump|bound|sprint|calf/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} → Low-impact sled / bike`,
-      note: "Substituted: removes impact through the ankle.",
+      reps: "45 s easy",
+      note: "No jumping, so it is easier on your ankles.",
     };
   }
-  if (has("elbow") && /curl|pushdown|chin/i.test(ex.name)) {
+  if (has("elbow") && /(?<!leg |hamstring )curl|pushdown|chin/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} (lighter, higher reps)`,
-      note: "Tendon-friendly load, slow eccentric.",
+      note: "Use less weight, do more reps and lower slowly.",
     };
   }
   if (has("neck") && /shrug|overhead|row/i.test(ex.name)) {
     return {
       ...ex,
       name: `${ex.name} (supported, neutral neck)`,
-      note: "Head supported, no cervical loading.",
+      note: "Rest your head and keep your neck straight.",
     };
   }
   return ex;
+}
+
+/** Two exercises can be swapped for the same safer one. It is done once. */
+function dropRepeats(exercises: Exercise[]): Exercise[] {
+  const seen = new Set<string>();
+  return exercises.filter(({ name }) => {
+    const [usual = "", swapped] = name.split(" → ");
+    const real = (swapped ?? usual).replace(/ \(.*/, "");
+    if (seen.has(real)) return false;
+    seen.add(real);
+    return true;
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -89,7 +102,6 @@ function sportBlock(sport: string): Exercise[] {
         sets: 6,
         reps: "1",
         rest: 90,
-        note: "Full recovery — quality over volume.",
       },
       { name: "Lateral bound + stick", sets: 4, reps: "4 / side", rest: 75 },
       {
@@ -97,7 +109,7 @@ function sportBlock(sport: string): Exercise[] {
         sets: 3,
         reps: "5",
         rest: 90,
-        note: "Hamstring injury insurance.",
+        note: "Helps prevent pulled hamstrings.",
       },
     ];
   }
@@ -433,10 +445,10 @@ function splitForGoal(goal: string): Split {
 /* ------------------------------------------------------------------ */
 
 const PHASES = [
-  { name: "Week 1 — Accumulation", note: "Leave 3 reps in reserve. Own the technique." },
-  { name: "Week 2 — Progression", note: "Add 2.5-5% load or one rep per set." },
-  { name: "Week 3 — Intensification", note: "Top set to RPE 9. Back-offs stay strict." },
-  { name: "Week 4 — Deload", note: "Two-thirds of the volume, same speed. Earn the next block." },
+  { name: "Week 1", note: "Stop each set with about 3 left in you." },
+  { name: "Week 2", note: "Add a little weight, or one more rep." },
+  { name: "Week 3", note: "Make your last set the hardest. Stop with 1 left in you." },
+  { name: "Week 4", note: "Easy week with fewer sets, so your body can recover." },
 ];
 
 /** Which week of the 4-week block the user is in, from their onboarding date. */
@@ -452,11 +464,7 @@ function applyProgression(ex: Exercise, phaseIndex: number): Exercise {
     return {
       ...ex,
       sets: Math.max(1, Math.round(ex.sets * 0.6)),
-      note: [ex.note, "Deload set count."].filter(Boolean).join(" "),
     };
-  }
-  if (phaseIndex === 2 && ex.sets > 2) {
-    return { ...ex, note: [ex.note, "Top set to RPE 9."].filter(Boolean).join(" ") };
   }
   return ex;
 }
@@ -565,33 +573,40 @@ export function buildPlan(o: Onboarding | null): Session[] {
 
   return withSport.map((s) => ({
     ...s,
-    block: `${phase.name} — ${phase.note}`,
+    block: `${phase.name}: ${phase.note}`,
     minutes: beginner ? Math.round(s.minutes * 0.85) : s.minutes,
-    exercises: s.exercises.map((raw) => {
-      let ex = applyProgression(swapForJoints(raw, joints), phase.index);
-      if (beginner && ex.sets > 3)
-        ex = {
-          ...ex,
-          sets: 3,
-          note: [ex.note, "Reduced volume: building your base first."].filter(Boolean).join(" "),
-        };
-      if (lowSleep && ex.rest > 0)
-        ex = {
-          ...ex,
-          rest: ex.rest + 15,
-          note: [ex.note, "Extra rest: sleep under 6 h."].filter(Boolean).join(" "),
-        };
-      if (asthma && /interval|sled|jump|bound|sprint|bike|row|assault/i.test(ex.name)) {
-        ex = {
-          ...ex,
-          rest: ex.rest + 30,
-          note: [ex.note, "Asthma protocol: extended rest, inhaler on hand, longer warm-up."]
-            .filter(Boolean)
-            .join(" "),
-        };
-      }
-      return ex;
-    }),
+    exercises: dropRepeats(
+      s.exercises.map((raw) => {
+        let ex = applyProgression(swapForJoints(raw, joints), phase.index);
+        if (beginner && ex.sets > 3)
+          ex = {
+            ...ex,
+            sets: 3,
+            note: [ex.note, "Fewer sets while you get started."].filter(Boolean).join(" "),
+          };
+        if (lowSleep && ex.rest > 0)
+          ex = {
+            ...ex,
+            rest: ex.rest + 15,
+            note: [ex.note, "Longer rest, because you sleep under 6 hours."]
+              .filter(Boolean)
+              .join(" "),
+          };
+        if (asthma && /interval|sled|jump|bound|sprint|bike|row|assault/i.test(ex.name)) {
+          ex = {
+            ...ex,
+            rest: ex.rest + 30,
+            note: [
+              ex.note,
+              "For your asthma: warm up longer, rest longer and keep your inhaler close.",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          };
+        }
+        return ex;
+      }),
+    ),
   }));
 }
 

@@ -129,6 +129,7 @@ export type ClientState = {
   messages: Message[];
   dmEnabled: boolean;
   workoutNote: string;
+  /** The dates of the finished workouts, like "2026-12-28". */
   completedWorkouts: string[];
   healthConsent: Consent | null;
   audit: AuditEvent[];
