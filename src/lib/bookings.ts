@@ -7,10 +7,17 @@ import { SESSIONS_PER_MONTH } from "@/lib/plans";
 export type Booking = Database["public"]["Tables"]["session_bookings"]["Row"];
 export type BookingAnswer = "confirmed" | "declined" | "cancelled";
 
-/** Start times people can book, in 24-hour time. Change these to change the coach's hours. */
-export const TRAINING_TIMES = ["08:00", "10:00", "12:00", "15:00", "17:00", "19:00"] as const;
-/** Days without sessions. 0 is Sunday. */
-export const DAYS_OFF = [0];
+export type CoachHours = {
+  /** Days with sessions. 0 is Sunday. */
+  days: number[];
+  /** Start times, in 24-hour time. */
+  times: string[];
+};
+/** Suggested until the coach sets their own on the bookings page. */
+export const DEFAULT_HOURS: CoachHours = {
+  days: [1, 2, 3, 4, 5, 6],
+  times: ["07:00", "08:00", "09:00", "20:00", "21:00", "22:00"],
+};
 export const SESSION_MINUTES = 60;
 export const PLACES = ["Gym", "Court", "Home"] as const;
 
@@ -56,6 +63,46 @@ export function useBookings(userId: string | null | undefined) {
       return data;
     },
   });
+}
+
+/** When the coach trains people. Clients get their own coach's hours: the database decides. */
+export function useCoachHours(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["bookings", "hours", userId],
+    enabled: Boolean(userId),
+    staleTime: 60_000,
+    queryFn: async (): Promise<CoachHours> => {
+      const { data, error } = await supabase
+        .from("coach_hours")
+        .select("days, times")
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data ?? DEFAULT_HOURS;
+    },
+  });
+}
+
+export function useSaveCoachHours(coachId: string | null | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (hours: CoachHours) => {
+      if (!coachId) throw new Error("Sign in again to change your hours.");
+      const { error } = await supabase
+        .from("coach_hours")
+        .upsert({ coach_id: coachId, days: hours.days, times: hours.times });
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bookings", "hours"] }),
+  });
+}
+
+/** A day at a start time such as "07:00". */
+export function atTime(day: Date, time: string) {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  const at = new Date(day);
+  at.setHours(hours, minutes, 0, 0);
+  return at;
 }
 
 /** Times that already have two people, as timestamps. Never says who. */

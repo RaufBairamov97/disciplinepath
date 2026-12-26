@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AppError } from "@/lib/api/app-error";
 import { authenticateToken } from "@/lib/api/auth.server";
 import { withApi } from "@/lib/api/handler.server";
-import { requireCoach } from "@/lib/api/messaging.server";
+import { requireCoach, requireOwnClient } from "@/lib/api/messaging.server";
 import { bearerToken, serviceClient, userScopedClient } from "@/lib/api/supabase.server";
 import { validateBody } from "@/lib/api/validate";
 import { PLAN_AMOUNTS } from "@/lib/plans";
@@ -17,7 +17,7 @@ const planSchema = z.object({
 });
 
 /**
- * Coach roster: every client account with activity, streaks and pending
+ * Coach roster: the coach's own clients with activity, streaks and pending
  * (unanswered) log notes. Coach/admin only — verified as the caller before
  * any service-role read happens.
  */
@@ -33,6 +33,8 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
         const admin = serviceClient();
 
         const [
+          pairsRes,
+          adminRes,
           rolesRes,
           profilesRes,
           fitnessRes,
@@ -42,6 +44,8 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
           plansRes,
           checkInsRes,
         ] = await Promise.all([
+          admin.from("client_coaches").select("client_id").eq("coach_id", user.id),
+          scoped.rpc("has_role", { _user_id: user.id, _role: "admin" }),
           admin.from("user_roles").select("user_id, role").eq("role", "client"),
           admin.from("profiles").select("id, email, display_name, avatar_url, phone, created_at"),
           admin
@@ -57,6 +61,8 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
         ]);
 
         const firstError =
+          pairsRes.error ??
+          adminRes.error ??
           rolesRes.error ??
           profilesRes.error ??
           fitnessRes.error ??
@@ -67,7 +73,11 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
           checkInsRes.error;
         if (firstError) throw AppError.internal("Could not load the roster", firstError);
 
-        const clientIds = new Set((rolesRes.data ?? []).map((r) => r.user_id));
+        // Coaches get their own clients. Admins get everyone.
+        const own = new Set((pairsRes.data ?? []).map((pair) => pair.client_id));
+        const clientIds = new Set(
+          (rolesRes.data ?? []).map((r) => r.user_id).filter((id) => adminRes.data || own.has(id)),
+        );
         const answered = new Set((coachNotesRes.data ?? []).map((n) => n.client_log_note_id));
         const fitnessByUser = new Map((fitnessRes.data ?? []).map((f) => [f.user_id, f]));
         const conversationByClient = new Map((convRes.data ?? []).map((c) => [c.client_id, c.id]));
@@ -171,10 +181,24 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
           throw AppError.notFound("No account with that email. Ask them to sign up first.");
         if (profile.id === user.id) throw AppError.badRequest("That's your own account.");
 
+        const { data: pair, error: pairError } = await admin
+          .from("client_coaches")
+          .select("coach_id")
+          .eq("client_id", profile.id)
+          .maybeSingle();
+        if (pairError) throw AppError.internal("Could not look up that client", pairError);
+        if (pair && pair.coach_id !== user.id)
+          throw AppError.forbidden("That client already has another coach.");
+
         const { error: roleError } = await admin
           .from("user_roles")
           .upsert({ user_id: profile.id, role: "client" }, { onConflict: "user_id,role" });
         if (roleError) throw AppError.internal("Could not add the client", roleError);
+        // A new role pairs people with the first coach, so set this coach after it.
+        const { error: joinError } = await admin
+          .from("client_coaches")
+          .upsert({ client_id: profile.id, coach_id: user.id });
+        if (joinError) throw AppError.internal("Could not add the client", joinError);
 
         return { added: true, clientId: profile.id };
       }),
@@ -183,8 +207,10 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
       // An amount of 0 clears it; an active Stripe plan then applies again.
       PATCH: withApi(async ({ request }) => {
         const user = await authenticateToken(request);
-        await requireCoach(userScopedClient(bearerToken(request)), user.id);
+        const scoped = userScopedClient(bearerToken(request));
+        await requireCoach(scoped, user.id);
         const { clientId, monthlyAmount } = await validateBody(request, planSchema);
+        await requireOwnClient(scoped, clientId);
 
         const plans = serviceClient().from("member_plans");
         const { error } =
@@ -210,8 +236,14 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
         const body = (await request.json().catch(() => null)) as { clientId?: string } | null;
         const clientId = body?.clientId;
         if (!clientId) throw AppError.badRequest("Missing clientId.");
+        await requireOwnClient(scoped, clientId);
 
         const admin = serviceClient();
+        const { error: pairError } = await admin
+          .from("client_coaches")
+          .delete()
+          .eq("client_id", clientId);
+        if (pairError) throw AppError.internal("Could not remove the client", pairError);
         const { error } = await admin
           .from("user_roles")
           .delete()

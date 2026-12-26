@@ -59,21 +59,26 @@ export async function requireCoach(
   if (!(await isCoach(client, userId))) throw AppError.forbidden("Coaches only");
 }
 
-/**
- * The coach a client talks to when none is specified. Reads roles with the
- * service client because clients cannot see other people's role rows.
- */
-export async function defaultCoachId(admin: SupabaseClient<Database>): Promise<string | null> {
-  const { data, error } = await admin
-    .from("user_roles")
-    .select("user_id, role, created_at")
-    .in("role", ["coach", "admin"])
-    .order("role", { ascending: true })
-    .order("created_at", { ascending: true })
-    .limit(1);
+export async function requireOwnClient(
+  client: SupabaseClient<Database>,
+  clientId: string,
+): Promise<void> {
+  const { data } = await client.rpc("is_my_client", { _client_id: clientId });
+  if (!data) throw AppError.forbidden("That is not your client");
+}
 
-  if (error) throw AppError.internal("Could not find a coach", error);
-  return data?.[0]?.user_id ?? null;
+/** The signed-in client's coach. */
+export async function coachOf(
+  client: SupabaseClient<Database>,
+  clientId: string,
+): Promise<string | null> {
+  const { data, error } = await client
+    .from("client_coaches")
+    .select("coach_id")
+    .eq("client_id", clientId)
+    .maybeSingle();
+  if (error) throw AppError.internal("Could not find your coach", error);
+  return data?.coach_id ?? null;
 }
 
 /** Loads a conversation the caller participates in, or throws 404. */

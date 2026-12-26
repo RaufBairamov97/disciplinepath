@@ -2,7 +2,12 @@ import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
-import { CoachCalendar, CoachRequests, Place } from "@/components/dp/coach-sessions";
+import {
+  CoachCalendar,
+  CoachHoursForm,
+  CoachRequests,
+  Place,
+} from "@/components/dp/coach-sessions";
 import { CoachingLocked, SampleRows } from "@/components/dp/coaching-locked";
 import {
   BigCheck,
@@ -15,16 +20,16 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { useAuth } from "@/lib/auth-context";
 import {
-  DAYS_OFF,
+  atTime,
   downloadCalendarFile,
   formatDay,
   formatTime,
   isOpen,
   PLACES,
   sessionsInMonth,
-  TRAINING_TIMES,
   useBookings,
   useCancelBooking,
+  useCoachHours,
   useFullSessions,
   useRequestBooking,
   type Booking,
@@ -51,14 +56,6 @@ const STATUS_LABEL: Record<string, string> = {
   declined: "Not this time",
   cancelled: "Cancelled",
 };
-
-/** The chosen day at one of the TRAINING_TIMES. */
-function atTime(day: Date, time: string) {
-  const [hours = 0, minutes = 0] = time.split(":").map(Number);
-  const at = new Date(day);
-  at.setHours(hours, minutes, 0, 0);
-  return at;
-}
 
 function BookingsPage() {
   const { ready, allowed } = useDPGate();
@@ -104,6 +101,8 @@ function ClientBookings({ userId }: { userId: string | undefined }) {
 function RequestForm({ userId, bookings }: { userId: string; bookings: Booking[] }) {
   const request = useRequestBooking(userId);
   const fullSessions = useFullSessions(userId);
+  const hours = useCoachHours(userId);
+  const daysOff = [0, 1, 2, 3, 4, 5, 6].filter((d) => !hours.data?.days.includes(d));
   const [day, setDay] = React.useState<Date | undefined>();
   const [time, setTime] = React.useState("");
   const [place, setPlace] = React.useState<(typeof PLACES)[number] | null>(null);
@@ -175,14 +174,14 @@ function RequestForm({ userId, bookings }: { userId: string; bookings: Booking[]
           setDay(next);
           if (next && time && isTaken(atTime(next, time))) setTime("");
         }}
-        disabled={[{ before: new Date() }, { dayOfWeek: DAYS_OFF }]}
+        disabled={[{ before: new Date() }, { dayOfWeek: daysOff }]}
         showOutsideDays={false}
         className="w-full p-0 text-base [--cell-size:2.9rem] [&_button[data-selected-single=true]]:rounded-full! [&_button[data-selected-single=true]]:font-bold"
         classNames={{ root: "w-full", today: "font-bold underline underline-offset-4" }}
       />
 
       <div role="group" aria-label="Time" className="grid grid-cols-3 gap-2">
-        {TRAINING_TIMES.map((option) => {
+        {(hours.data?.times ?? []).map((option) => {
           const taken = Boolean(day && isTaken(atTime(day, option)));
           return (
             <Choice
@@ -295,7 +294,10 @@ function MySessions({ query }: { query: ReturnType<typeof useBookings> }) {
 function CoachBookings({ userId }: { userId: string | undefined }) {
   return (
     <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
-      <CoachRequests userId={userId} />
+      <div className="space-y-12">
+        <CoachRequests userId={userId} />
+        <CoachHoursForm userId={userId} />
+      </div>
       <CoachCalendar userId={userId} />
     </div>
   );

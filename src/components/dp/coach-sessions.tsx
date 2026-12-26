@@ -4,16 +4,20 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageSquarePlus } from "lucide-react";
 import { toast } from "sonner";
 import type { CoachClient } from "@/components/dp/coach-clients";
-import { MAIN_BUTTON, PLAIN_TEXTAREA, SOFT_BUTTON } from "@/components/dp/plain";
+import { Choice, MAIN_BUTTON, PLAIN_TEXTAREA, SOFT_BUTTON } from "@/components/dp/plain";
 import { Calendar } from "@/components/ui/calendar";
 import { apiClient } from "@/lib/api/client";
 import {
+  atTime,
   formatDay,
   formatTime,
   useAnswerBooking,
   useBookings,
+  useCoachHours,
+  useSaveCoachHours,
   type Booking,
   type BookingAnswer,
+  type CoachHours,
 } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
 
@@ -151,6 +155,75 @@ function Request({ booking, sessions }: { booking: Booking; sessions: Sessions }
         />
       )}
     </div>
+  );
+}
+
+const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** Every hour from 5 AM to 11 PM. */
+const HOURS = Array.from({ length: 19 }, (_, i) => `${String(i + 5).padStart(2, "0")}:00`);
+
+/** The days and start times clients can pick. */
+export function CoachHoursForm({ userId }: { userId: string | undefined }) {
+  const saved = useCoachHours(userId);
+  const save = useSaveCoachHours(userId);
+  const [draft, setDraft] = React.useState<CoachHours | null>(null);
+  const hours = draft ?? saved.data;
+  if (!hours) return null;
+
+  const toggle = <T,>(list: T[], item: T) =>
+    (list.includes(item) ? list.filter((other) => other !== item) : [...list, item]).sort();
+  // Times set outside whole hours stay on the list.
+  const options = [...new Set([...HOURS, ...hours.times])].sort();
+
+  return (
+    <section>
+      <h2 className="dp-wide text-xl">Your hours</h2>
+      <p className="mt-2 text-muted-foreground">
+        Clients can only book these. Sessions are 1 hour.
+      </p>
+      <div role="group" aria-label="Days" className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
+        {WEEK.map((name, day) => (
+          <Choice
+            key={name}
+            active={hours.days.includes(day)}
+            className="min-h-12 px-0"
+            onClick={() => setDraft({ ...hours, days: toggle(hours.days, day) })}
+          >
+            {name}
+          </Choice>
+        ))}
+      </div>
+      <div role="group" aria-label="Start times" className="mt-4 grid grid-cols-4 gap-2">
+        {options.map((time) => (
+          <Choice
+            key={time}
+            active={hours.times.includes(time)}
+            className="min-h-12 px-0 text-sm"
+            onClick={() => setDraft({ ...hours, times: toggle(hours.times, time) })}
+          >
+            {formatTime(atTime(new Date(), time))}
+          </Choice>
+        ))}
+      </div>
+      {draft && (
+        <button
+          type="button"
+          className={cn(MAIN_BUTTON, "mt-4")}
+          disabled={save.isPending}
+          onClick={() =>
+            save.mutate(draft, {
+              onSuccess: () => {
+                setDraft(null);
+                toast.success("Your hours are saved.");
+              },
+              onError: () => toast.error("Your hours were not saved. Please try again."),
+            })
+          }
+        >
+          {save.isPending ? "Saving…" : "Save hours"}
+        </button>
+      )}
+    </section>
   );
 }
 
