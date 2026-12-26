@@ -18,7 +18,7 @@ export const COACHING_MIN = 45;
 export const BOOKING_MIN = 125;
 
 /** In-person sessions included each month. The database enforces it too. */
-export const SESSIONS_PER_MONTH = 4;
+export const SESSIONS_PER_MONTH = 20;
 
 export type MemberPlan = { monthlyAmount: number; validUntil: string | null };
 
