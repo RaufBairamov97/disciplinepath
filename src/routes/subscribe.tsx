@@ -71,7 +71,6 @@ function SubscribePage() {
       method: "7-day free trial",
       at: new Date().toISOString(),
     });
-    toast.success("Your free week has started.");
   }, [setPayment]);
 
   React.useEffect(() => {

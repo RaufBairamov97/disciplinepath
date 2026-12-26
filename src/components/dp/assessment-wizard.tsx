@@ -585,13 +585,15 @@ const digits = (value: string) => value.replace(/\D/g, "");
 
 /** Shoulders and waist change with the body type. The rest stays the same. */
 function BodyShape({ shoulders, waist }: { shoulders: number; waist: number }) {
-  const [left, right] = [40 - shoulders / 2, 40 + shoulders / 2];
+  const left = 40 - shoulders / 2;
+  const right = 40 + shoulders / 2;
   const hip = Math.max(waist, 20) / 2;
+  const leg = hip * 0.8;
   return (
     <svg viewBox="0 0 80 112" className="h-20 w-14" aria-hidden fill="currentColor">
       <circle cx="40" cy="11" r="9" />
       <path
-        d={`M${left + 7} 24 H${right - 7} Q${right} 24 ${right} 32 V60 a3.5 3.5 0 0 1 -7 0 V38 Q${40 + waist / 2} 50 ${40 + hip} 66 L${40 + hip - 2} 106 a4 4 0 0 1 -8 0 L41 72 h-2 L${40 - hip + 10} 106 a4 4 0 0 1 -8 0 L${40 - hip} 66 Q${40 - waist / 2} 50 ${left + 7} 38 V60 a3.5 3.5 0 0 1 -7 0 V32 Q${left} 24 ${left + 7} 24 z`}
+        d={`M${left + 7} 24 H${right - 7} Q${right} 24 ${right} 32 V60 a3.5 3.5 0 0 1 -7 0 V38 Q${40 + waist / 2} 50 ${40 + hip} 66 L${41 + leg} 109 H41.5 V74 h-3 V109 H${39 - leg} L${40 - hip} 66 Q${40 - waist / 2} 50 ${left + 7} 38 V60 a3.5 3.5 0 0 1 -7 0 V32 Q${left} 24 ${left + 7} 24 z`}
       />
     </svg>
   );

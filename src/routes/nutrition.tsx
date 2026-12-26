@@ -508,6 +508,8 @@ function MealPlanCard({
   onLog: (m: PlannedMeal) => void;
 }) {
   const [day, setDay] = React.useState(() => new Date().getDay());
+  // Written by the health questions. The meal builder cannot filter by allergy yet.
+  const allergies = /^Allergies: (.+)$/m.exec(onboarding?.otherConditions ?? "")?.[1];
   const plan = React.useMemo(() => buildMealPlan(macros, onboarding, day), [macros, onboarding, day]);
   const total = plan.reduce(
     (a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein, carbs: a.carbs + m.carbs, fat: a.fat + m.fat }),
@@ -536,6 +538,12 @@ function MealPlanCard({
           </SelectContent>
         </Select>
       </div>
+      {allergies && (
+        <p className="mt-4 rounded-2xl bg-black p-4 font-semibold text-gold">
+          You are allergic to {allergies}. These meals do not leave it out. Check every ingredient
+          before you eat.
+        </p>
+      )}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {plan.map((m) => (
           <div key={m.slot} className="flex flex-col border border-border p-4">
