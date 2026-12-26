@@ -21,8 +21,8 @@ import {
   type CoachMeals,
   type CoachTargets,
 } from "@/lib/coach-plan";
-import { computeMacros } from "@/lib/dp-store";
 import type { Onboarding } from "@/lib/dp-types";
+import { targetsForDay } from "@/lib/fuel";
 import { allergiesOf, MEAL_SLOTS } from "@/lib/meal-plan";
 import { DAY_NAMES, DAYS } from "@/lib/training-week";
 import { useSaveClientPlan } from "@/lib/use-coach-plan";
@@ -39,10 +39,12 @@ export function PlanMeals({
   clientName,
   onboarding,
   saved,
+  trainingDays,
 }: {
   clientId: string;
   clientName: string;
   onboarding: Onboarding;
+  trainingDays: string[];
   saved: CoachMeals;
 }) {
   const [draft, setDraft] = React.useState<CoachMeals | null>(null);
@@ -52,7 +54,8 @@ export function PlanMeals({
   const save = useSaveClientPlan(clientId);
 
   const plan = draft ?? saved;
-  const targets = plan.targets ?? pick(computeMacros(onboarding));
+  // The app gives more food on training days. The coach's own numbers are the same every day.
+  const targets = plan.targets ?? pick(targetsForDay(onboarding, trainingDays.includes(day)));
   const macros = { ...targets, kcal: caloriesOf(targets), overriddenByCoach: true };
   const meals = mealsToEdit(plan, macros, onboarding, day);
   const total = meals.reduce((sum, meal) => sum + caloriesOf(meal), 0);
@@ -74,7 +77,9 @@ export function PlanMeals({
   return (
     <div>
       <div className="rounded-3xl bg-muted p-5">
-        <p className="text-lg font-bold">{caloriesOf(targets)} calories a day</p>
+        <p className="text-lg font-bold">
+          {caloriesOf(targets)} calories {plan.targets ? "every day" : `on ${DAY_NAMES[day]}`}
+        </p>
         <p className="mt-1 text-muted-foreground">
           Protein {targets.protein} g, carbs {targets.carbs} g, fat {targets.fat} g
         </p>
@@ -244,7 +249,7 @@ function TargetsDialog({
   return (
     <EditDialog
       title="Food for one day"
-      description="The app's meals change to fit these numbers. Meals you wrote stay the same."
+      description="These numbers count for every day. The app's meals change to fit them, and meals you wrote stay the same."
       problem={
         !valid
           ? "Protein goes from 30 to 500 g, carbs up to 1000 g, and fat from 10 to 250 g."
@@ -340,7 +345,7 @@ function MealDialog({
                 />
                 <input
                   aria-label={`Amount ${i + 1}`}
-                  placeholder="150 g"
+                  placeholder="5 oz"
                   maxLength={30}
                   value={food.amount}
                   onChange={(e) => set({ amount: e.target.value })}

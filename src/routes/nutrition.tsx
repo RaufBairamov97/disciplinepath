@@ -1,147 +1,64 @@
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
-
-import { Textarea } from "@/components/ui/textarea";
-import { useDP, todayKey, uid } from "@/lib/dp-store";
+import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
 import { CoachingLocked, SampleRows } from "@/components/dp/coaching-locked";
-import { usePlanAccess } from "@/lib/coaching";
-import { NUTRITION_MIN } from "@/lib/plans";
-import type { Allergies } from "@/lib/allergies";
-import { DEFAULT_SUPPLEMENTS } from "@/lib/dp-demo";
-
-import { mealsOnDay, type CoachMeals } from "@/lib/coach-plan";
-import { useMyCoachPlan } from "@/lib/use-coach-plan";
+import { AddFood } from "@/components/dp/food-log";
+import { FoodSupplements } from "@/components/dp/food-supplements";
 import { CouldNotLoad } from "@/components/dp/home-parts";
-import { allergiesOf, buildGroceryList, type PlannedMeal } from "@/lib/meal-plan";
-import type { MacroTargets, Onboarding } from "@/lib/dp-types";
+import { Choice, MAIN_BUTTON, SOFT_BUTTON } from "@/components/dp/plain";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { Allergies } from "@/lib/allergies";
+import { mealsOnDay } from "@/lib/coach-plan";
+import { usePlanAccess } from "@/lib/coaching";
+import { todayKey, uid, useDP } from "@/lib/dp-store";
+import type { FoodEntry, MacroTargets } from "@/lib/dp-types";
+import { dayTargets, dietOf } from "@/lib/fuel";
+import {
+  allergiesOf,
+  buildGroceryList,
+  choiceKey,
+  mealOptions,
+  shopAmount,
+  type PlannedMeal,
+} from "@/lib/meal-plan";
+import { NUTRITION_MIN } from "@/lib/plans";
+import { DAY_NAMES, DAYS } from "@/lib/training-week";
+import { useMyCoachPlan, useMyWorkouts } from "@/lib/use-coach-plan";
+import { cn } from "@/lib/utils";
+
 export const Route = createFileRoute("/nutrition")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "Nutrition & food log — DP" },
-      {
-        name: "description",
-        content:
-          "Log meals against your DP macro targets and track your supplement schedule day by day.",
-      },
-      { property: "og:title", content: "Nutrition & food log — DP" },
-      { property: "og:description", content: "Food log, macro targets and supplement adherence." },
+      { title: "Food — DP" },
+      { name: "description", content: "Your meals for today, your shopping list and supplements." },
+      { property: "og:title", content: "Food — DP" },
+      { property: "og:description", content: "Your meals, shopping list and supplements." },
     ],
   }),
   component: NutritionPage,
 });
 
-const MEALS = ["Breakfast", "Lunch", "Dinner", "Snack", "Pre-training", "Post-training"];
+const TABS = ["Meals", "Shopping", "Supplements"] as const;
 
-type QuickAddItem = { name: string; kcal: number; protein: number; carbs: number; fat: number };
-
-const QUICK_ADD_GROUPS: { label: string; items: QuickAddItem[] }[] = [
-  {
-    label: "Protein",
-    items: [
-      { name: "Chicken breast 200g", kcal: 330, protein: 62, carbs: 0, fat: 8 },
-      { name: "Lean beef 5% 170g", kcal: 250, protein: 43, carbs: 0, fat: 9 },
-      { name: "Turkey mince 93% 170g", kcal: 240, protein: 42, carbs: 0, fat: 8 },
-      { name: "Salmon fillet 170g", kcal: 350, protein: 37, carbs: 0, fat: 22 },
-      { name: "Tuna in water, 1 can", kcal: 110, protein: 25, carbs: 0, fat: 1 },
-      { name: "White fish 200g (cod)", kcal: 190, protein: 41, carbs: 0, fat: 2 },
-      { name: "Shrimp 170g", kcal: 170, protein: 36, carbs: 1, fat: 2 },
-      { name: "Whole eggs ×3", kcal: 215, protein: 19, carbs: 1, fat: 15 },
-      { name: "Egg whites 250ml", kcal: 130, protein: 26, carbs: 2, fat: 0 },
-      { name: "Greek yogurt 0% 250g", kcal: 145, protein: 25, carbs: 9, fat: 1 },
-      { name: "Cottage cheese 2% 200g", kcal: 180, protein: 26, carbs: 8, fat: 4 },
-      { name: "Whey shake, 1 scoop", kcal: 120, protein: 25, carbs: 3, fat: 1 },
-      { name: "Casein shake, 1 scoop", kcal: 120, protein: 24, carbs: 3, fat: 1 },
-      { name: "Tofu, firm 200g", kcal: 180, protein: 20, carbs: 4, fat: 9 },
-      { name: "Lentils, 1 cup cooked", kcal: 230, protein: 18, carbs: 40, fat: 1 },
-      { name: "Protein bar", kcal: 210, protein: 20, carbs: 22, fat: 7 },
-    ],
-  },
-  {
-    label: "Carbs",
-    items: [
-      { name: "White rice, 1 cup cooked", kcal: 205, protein: 4, carbs: 45, fat: 0 },
-      { name: "Oats, 80g dry", kcal: 300, protein: 10, carbs: 54, fat: 6 },
-      { name: "Sweet potato 300g", kcal: 258, protein: 5, carbs: 60, fat: 0 },
-      { name: "Pasta, 1 cup cooked", kcal: 220, protein: 8, carbs: 43, fat: 1 },
-      { name: "Quinoa, 1 cup cooked", kcal: 222, protein: 8, carbs: 39, fat: 4 },
-      { name: "Sourdough bread, 2 slices", kcal: 190, protein: 7, carbs: 36, fat: 1 },
-      { name: "Bagel, plain", kcal: 260, protein: 10, carbs: 52, fat: 1 },
-      { name: "Wrap, whole wheat", kcal: 170, protein: 5, carbs: 30, fat: 3 },
-    ],
-  },
-  {
-    label: "Fats",
-    items: [
-      { name: "Olive oil, 1 tbsp", kcal: 119, protein: 0, carbs: 0, fat: 14 },
-      { name: "Avocado, half", kcal: 160, protein: 2, carbs: 8, fat: 15 },
-      { name: "Almonds 30g", kcal: 172, protein: 6, carbs: 6, fat: 15 },
-      { name: "Peanut butter, 2 tbsp", kcal: 190, protein: 8, carbs: 7, fat: 16 },
-      { name: "Walnuts 30g", kcal: 196, protein: 5, carbs: 4, fat: 20 },
-      { name: "Dark chocolate 20g", kcal: 110, protein: 1, carbs: 10, fat: 8 },
-    ],
-  },
-  {
-    label: "Fruit & veg",
-    items: [
-      { name: "Banana", kcal: 105, protein: 1, carbs: 27, fat: 0 },
-      { name: "Apple", kcal: 95, protein: 0, carbs: 25, fat: 0 },
-      { name: "Berries, 1 cup", kcal: 85, protein: 1, carbs: 21, fat: 1 },
-      { name: "Orange", kcal: 62, protein: 1, carbs: 15, fat: 0 },
-      { name: "Medjool dates ×3", kcal: 200, protein: 1, carbs: 54, fat: 0 },
-      { name: "Mixed greens salad", kcal: 35, protein: 2, carbs: 6, fat: 0 },
-      { name: "Broccoli, 1 cup", kcal: 55, protein: 4, carbs: 11, fat: 1 },
-      { name: "Cucumber & tomato salad", kcal: 60, protein: 2, carbs: 12, fat: 1 },
-    ],
-  },
-  {
-    label: "Quick meals",
-    items: [
-      { name: "Chicken burrito bowl", kcal: 620, protein: 42, carbs: 68, fat: 18 },
-      { name: "Tuna salad sandwich", kcal: 380, protein: 28, carbs: 38, fat: 12 },
-      { name: "Steak & potatoes plate", kcal: 650, protein: 48, carbs: 45, fat: 28 },
-      { name: "Protein oatmeal bowl", kcal: 450, protein: 32, carbs: 58, fat: 10 },
-      { name: "Greek yogurt parfait", kcal: 350, protein: 28, carbs: 42, fat: 8 },
-      { name: "Rice cakes ×2 + PB", kcal: 230, protein: 7, carbs: 26, fat: 11 },
-    ],
-  },
-];
+/** Days count from Sunday, like dates do. */
+const indexOfDay = (day: string) => (DAYS.findIndex((d) => d === day) + 1) % 7;
 
 function NutritionPage() {
   const { ready, allowed } = useDPGate();
-  const { state, addFood, removeFood, toggleSupplement, addSupplement, removeSupplement, update } =
-    useDP();
-  const today = todayKey();
-
-  const [meal, setMeal] = React.useState("Breakfast");
-  const [name, setName] = React.useState("");
-  const [kcal, setKcal] = React.useState("");
-  const [protein, setProtein] = React.useState("");
-  const [carbs, setCarbs] = React.useState("");
-  const [fat, setFat] = React.useState("");
-  const [suppName, setSuppName] = React.useState("");
-  const [suppDose, setSuppDose] = React.useState("");
-  const [suppTime, setSuppTime] = React.useState("");
-  const [suppNote, setSuppNote] = React.useState("");
-
+  const { state } = useDP();
   const access = usePlanAccess(NUTRITION_MIN);
-
   const coachPlan = useMyCoachPlan();
+  const workouts = useMyWorkouts();
+  const [tab, setTab] = React.useState<(typeof TABS)[number]>("Meals");
 
   if (!ready || !allowed || access.isLoading || coachPlan.isLoading) return <LoadingScreen />;
   if (access.data === false) {
@@ -155,377 +72,380 @@ function NutritionPage() {
     );
   }
 
-  const c = state.client;
-  const macros = c.macros;
-  const todays = c.food.filter((f) => f.date === today);
-  const totals = todays.reduce(
-    (a, f) => ({
-      kcal: a.kcal + f.kcal,
-      protein: a.protein + f.protein,
-      carbs: a.carbs + f.carbs,
-      fat: a.fat + f.fat,
-    }),
-    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
-  );
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !kcal) return;
-    addFood({
-      id: uid(),
-      date: today,
-      meal,
-      name: name.trim(),
-      kcal: Number(kcal) || 0,
-      protein: Number(protein) || 0,
-      carbs: Number(carbs) || 0,
-      fat: Number(fat) || 0,
-    });
-    setName("");
-    setKcal("");
-    setProtein("");
-    setCarbs("");
-    setFat("");
-    toast.success("Logged. Untracked is untrained.");
-  };
-
-  const allergies = allergiesOf(c.onboarding);
-  const loadStack = () => {
-    const safe = DEFAULT_SUPPLEMENTS.filter((s) => !allergies.unclear && !allergies.blocks(s.name));
-    if (safe.length === 0) {
-      toast.error("We can't check these for your allergies. Ask your doctor first.");
-      return;
-    }
-    update((cs) => ({ ...cs, supplements: safe.map((s) => ({ ...s })) }));
-    toast.success("DP starter stack loaded.");
-  };
-
-  const addCustomSupp = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!suppName.trim()) return;
-    addSupplement({
-      id: uid(),
-      name: suppName.trim(),
-      dose: suppDose.trim() || "As directed",
-      time: suppTime.trim() || "Anytime",
-      note: suppNote.trim(),
-      custom: true,
-    });
-    setSuppName("");
-    setSuppDose("");
-    setSuppTime("");
-    setSuppNote("");
-    toast.success("Supplement added to your schedule.");
-  };
+  const { macros, onboarding } = state.client;
+  const saved = coachPlan.data?.meals;
+  const trainsOn = (dayIndex: number) =>
+    workouts.status === "ready" && workouts.plan.some((s) => indexOfDay(s.day) === dayIndex);
+  const targetsOn = (dayIndex: number) => dayTargets(macros!, onboarding, trainsOn(dayIndex));
+  const mealsOn = (dayIndex: number) =>
+    saved
+      ? mealsOnDay(saved, targetsOn(dayIndex), onboarding, dayIndex, state.client.mealChoices)
+      : [];
 
   return (
     <AppShell>
-      <p className="dp-kicker">DP Nutrition</p>
-      <h1 className="dp-display text-3xl font-black uppercase tracking-tight">
-        Food log &amp; supplements
-      </h1>
-
-      <Tabs defaultValue="food" className="mt-6">
-        <TabsList>
-          <TabsTrigger value="food">Food log</TabsTrigger>
-          <TabsTrigger value="supps">Supplements</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="food" className="mt-4 space-y-4">
-          <div className="border border-border bg-card p-5">
-            <p className="dp-kicker">Remaining today</p>
-            {!macros ? (
-              <p className="mt-3 text-sm text-muted-foreground">No targets set yet.</p>
-            ) : (
-              <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  { l: "Calories", v: totals.kcal, t: macros.kcal, u: "kcal" },
-                  { l: "Protein", v: totals.protein, t: macros.protein, u: "g" },
-                  { l: "Carbs", v: totals.carbs, t: macros.carbs, u: "g" },
-                  { l: "Fat", v: totals.fat, t: macros.fat, u: "g" },
-                ].map((m) => (
-                  <div key={m.l}>
-                    <div className="flex items-baseline justify-between text-sm">
-                      <span className="dp-kicker">{m.l}</span>
-                      <span>
-                        {Math.max(0, Math.round(m.t - m.v))} {m.u} left
-                      </span>
-                    </div>
-                    <Progress
-                      value={Math.min(100, (m.v / Math.max(1, m.t)) * 100)}
-                      className="mt-2 h-2"
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-4">
-            {!coachPlan.data && <CouldNotLoad onRetry={coachPlan.retry} />}
-            {macros && coachPlan.data && (
-              <MealPlanCard
-                coachMeals={coachPlan.data.meals}
-                macros={macros}
-                onboarding={c.onboarding}
-                onLog={(m) => {
-                  addFood({
-                    id: uid(),
-                    date: today,
-                    meal: m.slot,
-                    name: m.title,
-                    kcal: m.kcal,
-                    protein: m.protein,
-                    carbs: m.carbs,
-                    fat: m.fat,
-                  });
-                  toast.success(`${m.title} logged.`);
-                }}
-              />
-            )}
-            <div className="border border-border bg-card p-5">
-              <p className="dp-kicker">Add an entry</p>
-              <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-6">
-                <div className="space-y-1 sm:col-span-2">
-                  <Label>Meal</Label>
-                  <Select value={meal} onValueChange={setMeal}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MEALS.map((m) => (
-                        <SelectItem key={m} value={m}>
-                          {m}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1 sm:col-span-4">
-                  <Label>Food</Label>
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="What did you eat?"
-                  />
-                </div>
-                {[
-                  { l: "kcal", v: kcal, s: setKcal },
-                  { l: "Protein g", v: protein, s: setProtein },
-                  { l: "Carbs g", v: carbs, s: setCarbs },
-                  { l: "Fat g", v: fat, s: setFat },
-                ].map((f) => (
-                  <div key={f.l} className="space-y-1 sm:col-span-1">
-                    <Label>{f.l}</Label>
-                    <Input
-                      inputMode="numeric"
-                      value={f.v}
-                      onChange={(e) => f.s(e.target.value.replace(/[^0-9.]/g, ""))}
-                    />
-                  </div>
-                ))}
-                <div className="sm:col-span-2 sm:self-end">
-                  <Button
-                    type="submit"
-                    className="w-full font-bold"
-                    disabled={!name.trim() || !kcal}
-                  >
-                    <Plus className="mr-1 h-4 w-4" /> Add
-                  </Button>
-                </div>
-              </form>
-              <div className="mt-4 space-y-3">
-                <p className="dp-kicker">Quick add</p>
-                {QUICK_ADD_GROUPS.map((group) => (
-                  <div key={group.label}>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {group.label}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap gap-2">
-                      {group.items.filter((q) => !allergies.blocks(q.name)).map((q) => (
-                        <Button
-                          key={q.name}
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            addFood({ id: uid(), date: today, meal, ...q });
-                            toast.success(`${q.name} logged`);
-                          }}
-                        >
-                          {q.name}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border p-4">
-                <p className="dp-kicker">Today · {today}</p>
-                <p className="text-sm text-muted-foreground">{todays.length} entries</p>
-              </div>
-              {todays.length === 0 ? (
-                <div className="p-6">
-                  <EmptyState
-                    title="Nothing logged today"
-                    body="Log your first meal. The plan only works when the data is honest."
-                  />
-                </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {todays.map((f) => (
-                    <li key={f.id} className="flex items-center justify-between gap-3 p-4">
-                      <div>
-                        <p className="text-sm font-medium">{f.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {f.meal} · {f.kcal} kcal · P{f.protein} C{f.carbs} F{f.fat}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeFood(f.id)}
-                        aria-label="Remove entry"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="supps" className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_0.6fr]">
-          <div className="border border-border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
-              <p className="dp-kicker">Daily supplement schedule</p>
-              {c.supplements.length === 0 && (
-                <Button size="sm" variant="outline" onClick={loadStack}>
-                  Load DP starter stack
-                </Button>
-              )}
-            </div>
-            {c.supplements.length === 0 ? (
-              <div className="p-6">
-                <EmptyState
-                  title="No supplements scheduled"
-                  body="Load the DP starter stack — exact forms, not generic names — or add your own below."
-                  action={
-                    <Button size="sm" onClick={loadStack}>
-                      Load DP starter stack
-                    </Button>
-                  }
-                />
-              </div>
-            ) : (
-              <ul className="divide-y divide-border">
-                {c.supplements.map((s) => {
-                  const taken = s.takenDates.includes(today);
-                  return (
-                    <li
-                      key={s.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-4"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">{s.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {s.dose} · {s.time} · taken {s.takenDates.length} days
-                        </p>
-                        {s.note && (
-                          <p className="mt-1 text-xs text-muted-foreground">Note: {s.note}</p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant={taken ? "default" : "outline"}
-                          size="sm"
-                          className="min-h-11"
-                          onClick={() => toggleSupplement(s.id, today)}
-                        >
-                          {taken ? "Taken today" : "Mark taken"}
-                        </Button>
-                        {s.custom && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-11 w-11"
-                            aria-label={`Remove ${s.name}`}
-                            onClick={() => removeSupplement(s.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-
-          <div className="border border-border bg-card p-5">
-            <p className="dp-kicker">Add your own</p>
-            <form onSubmit={addCustomSupp} className="mt-3 space-y-3">
-              <div className="space-y-1">
-                <Label>Supplement</Label>
-                <Input
-                  value={suppName}
-                  onChange={(e) => setSuppName(e.target.value)}
-                  placeholder="e.g. Ashwagandha KSM-66"
-                />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label>Dosage</Label>
-                  <Input
-                    value={suppDose}
-                    onChange={(e) => setSuppDose(e.target.value)}
-                    placeholder="600 mg"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>When</Label>
-                  <Input
-                    value={suppTime}
-                    onChange={(e) => setSuppTime(e.target.value)}
-                    placeholder="Evening"
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label>Notes</Label>
-                <Textarea
-                  rows={2}
-                  value={suppNote}
-                  onChange={(e) => setSuppNote(e.target.value)}
-                  placeholder="Cycle, brand, with food…"
-                />
-              </div>
-              <Button
-                type="submit"
-                className="min-h-11 w-full font-bold"
-                disabled={!suppName.trim()}
-              >
-                <Plus className="mr-1 h-4 w-4" /> Add supplement
-              </Button>
-            </form>
-            <p className="mt-3 text-xs text-muted-foreground">
-              DP recommends exact forms — Vitamin D3 + K2, Creatine Monohydrate, Hydrolyzed Whey (or
-              Isolate), Magnesium Glycinate, Omega-3 EPA/DHA and Vitamin C. Supplements are
-              guidance, not medical advice.
-            </p>
-          </div>
-        </TabsContent>
-      </Tabs>
+      <div className="mx-auto max-w-3xl">
+        <h1 className="dp-wide text-3xl">Food</h1>
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          {TABS.map((name) => (
+            <Choice
+              key={name}
+              active={name === tab}
+              className="px-1 text-[0.95rem]"
+              onClick={() => setTab(name)}
+            >
+              {name}
+            </Choice>
+          ))}
+        </div>
+        <div className="mt-6">
+          {tab === "Supplements" ? (
+            <FoodSupplements />
+          ) : !macros ? (
+            <Link to="/onboarding" className={MAIN_BUTTON}>
+              Answer a few questions first
+            </Link>
+          ) : !saved ? (
+            <CouldNotLoad onRetry={coachPlan.retry} />
+          ) : tab === "Shopping" ? (
+            <Shopping mealsOn={mealsOn} />
+          ) : (
+            <Meals
+              mealsOn={mealsOn}
+              targetsOn={targetsOn}
+              trainsOn={trainsOn}
+              byCoach={Boolean(saved.days || saved.targets)}
+            />
+          )}
+        </div>
+      </div>
     </AppShell>
   );
 }
 
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function Meals({
+  mealsOn,
+  targetsOn,
+  trainsOn,
+  byCoach,
+}: {
+  mealsOn: (dayIndex: number) => PlannedMeal[];
+  targetsOn: (dayIndex: number) => MacroTargets;
+  trainsOn: (dayIndex: number) => boolean;
+  byCoach: boolean;
+}) {
+  const { state, addFood, removeFood, update } = useDP();
+  const [swapping, setSwapping] = React.useState<PlannedMeal | null>(null);
+  const [picked, setPicked] = React.useState<number | null>(null);
+  const [adding, setAdding] = React.useState(false);
+
+  const { onboarding, food } = state.client;
+  const todayIndex = new Date().getDay();
+  const day = picked ?? todayIndex;
+  const isToday = day === todayIndex;
+  const today = todayKey();
+  const eaten = food.filter((entry) => entry.date === today);
+  const meals = mealsOn(day);
+  const allergies = allergiesOf(onboarding);
+
+  // The same meal can be planned twice in a day, so each logged one counts once.
+  const unmatched = [...eaten];
+  const planned = meals.map((meal) => {
+    const i = unmatched.findIndex((e) => e.name === meal.title && e.meal === meal.slot);
+    return { meal, entry: isToday && i >= 0 ? unmatched.splice(i, 1)[0] : undefined };
+  });
+
+  const log = (entry: Omit<FoodEntry, "id" | "date">) =>
+    addFood({ id: uid(), date: today, ...entry });
+
+  return (
+    <div>
+      {isToday ? (
+        <LeftToday targets={targetsOn(day)} eaten={eaten} trains={trainsOn(day)} />
+      ) : (
+        <div className="rounded-3xl bg-muted p-5">
+          <p className="text-lg font-bold">
+            {DAY_NAMES[DAYS[(day + 6) % 7]!]}: {targetsOn(day).kcal} calories
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            {trainsOn(day) ? "Training day" : "Rest day"}
+          </p>
+        </div>
+      )}
+
+      <div className="mt-4 grid grid-cols-7 gap-1.5" role="group" aria-label="Day">
+        {DAYS.map((name) => (
+          <Choice
+            key={name}
+            active={indexOfDay(name) === day}
+            className="min-h-12 rounded-xl px-0 text-sm sm:text-base"
+            aria-label={DAY_NAMES[name]}
+            onClick={() => setPicked(indexOfDay(name))}
+          >
+            {name}
+          </Choice>
+        ))}
+      </div>
+
+      <AllergyNote allergies={allergies} hasMeals={meals.length > 0} />
+
+      <ul className="mt-3">
+        {planned.map(({ meal, entry }, i) => (
+          <MealRow
+            key={`${day}-${i}`}
+            meal={meal}
+            eaten={Boolean(entry)}
+            onSwap={meal.place !== undefined && !entry ? () => setSwapping(meal) : undefined}
+            onEaten={
+              isToday
+                ? () =>
+                    entry
+                      ? removeFood(entry.id)
+                      : log({
+                          meal: meal.slot,
+                          name: meal.title,
+                          kcal: meal.kcal,
+                          protein: meal.protein,
+                          carbs: meal.carbs,
+                          fat: meal.fat,
+                        })
+                : undefined
+            }
+          />
+        ))}
+      </ul>
+
+      <p className="mt-4 text-muted-foreground">
+        {[
+          byCoach && "Changed by your coach for you.",
+          dietOf(onboarding) === "Halal" && "Buy halal meat.",
+          trainsOn(day)
+            ? "Eat 1 to 4 hours before you train. Have a meal with protein after."
+            : !state.client.macros?.overriddenByCoach && "A rest day needs a little less food.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </p>
+
+      {isToday && (
+        <>
+          {unmatched.length > 0 && (
+            <>
+              <h2 className="mt-8 text-lg font-bold">Also eaten today</h2>
+              <ul className="mt-1">
+                {unmatched.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex items-center gap-3 border-b border-border py-2"
+                  >
+                    <span className="min-w-0 flex-1 font-semibold">{entry.name}</span>
+                    <span className="text-muted-foreground">{entry.kcal} cal</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${entry.name}`}
+                      onClick={() => removeFood(entry.id)}
+                      className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted"
+                    >
+                      <Trash2 className="size-5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <button type="button" className={cn(SOFT_BUTTON, "mt-5")} onClick={() => setAdding(true)}>
+            I ate something else
+          </button>
+        </>
+      )}
+      {swapping?.place !== undefined && (
+        <PickMeal
+          slot={swapping.slot}
+          now={swapping.title}
+          options={mealOptions(targetsOn(day), onboarding, swapping.place)}
+          onClose={() => setSwapping(null)}
+          onPick={(title) => {
+            const key = choiceKey(day, swapping.place!);
+            update((c) => ({ ...c, mealChoices: { ...c.mealChoices, [key]: title } }));
+            setSwapping(null);
+          }}
+        />
+      )}
+      {adding && (
+        <AddFood
+          allergies={allergies}
+          onClose={() => setAdding(false)}
+          onAdd={(entry) => {
+            log({ meal: "Other", ...entry });
+            setAdding(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PickMeal({
+  slot,
+  now,
+  options,
+  onPick,
+  onClose,
+}: {
+  slot: PlannedMeal["slot"];
+  now: string;
+  options: PlannedMeal[];
+  onPick: (title: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl bg-white p-6 text-black">
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-2xl font-bold">Pick your {slot.toLowerCase()}</DialogTitle>
+          <DialogDescription className="text-base text-neutral-600">
+            All of these fit your day. Your pick stays for this day every week.
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="min-w-0">
+          {options.map((option) => (
+            <li key={option.title}>
+              <button
+                type="button"
+                aria-pressed={option.title === now}
+                onClick={() => onPick(option.title)}
+                className="flex w-full items-center gap-3 border-b border-neutral-200 py-3 text-left hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-black"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-bold leading-tight">{option.title}</span>
+                  <span className="mt-0.5 block text-neutral-600">
+                    {option.items
+                      .slice(0, 4)
+                      .map((item) => item.name)
+                      .join(", ")}
+                  </span>
+                </span>
+                {option.title === now && <Check className="size-6 shrink-0" aria-hidden />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LeftToday({
+  targets,
+  eaten,
+  trains,
+}: {
+  targets: MacroTargets;
+  eaten: FoodEntry[];
+  trains: boolean;
+}) {
+  const total = (key: "kcal" | "protein" | "carbs" | "fat") =>
+    eaten.reduce((sum, entry) => sum + entry[key], 0);
+  const left = Math.round(targets.kcal - total("kcal"));
+  return (
+    <div className="rounded-3xl bg-black p-6 text-white">
+      <p className="font-semibold">{trains ? "Training day" : "Rest day"}</p>
+      <p className="dp-wide mt-1 text-5xl text-gold">{Math.abs(left).toLocaleString("en-US")}</p>
+      <p className="mt-1 text-lg">
+        {left >= 0 ? "calories left" : "calories over"} of {targets.kcal.toLocaleString("en-US")}
+      </p>
+      <dl className="mt-5 grid grid-cols-3 gap-4">
+        {(["protein", "carbs", "fat"] as const).map((key) => {
+          const done = Math.round(total(key));
+          return (
+            <div key={key}>
+              <dt className="capitalize text-neutral-300">{key}</dt>
+              <dd className="font-semibold">
+                {done} / {targets[key]} g
+              </dd>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-700" aria-hidden>
+                <div
+                  className="h-full rounded-full bg-gold"
+                  style={{ width: `${Math.min(100, (done / Math.max(1, targets[key])) * 100)}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
+function MealRow({
+  meal,
+  eaten,
+  onEaten,
+  onSwap,
+}: {
+  meal: PlannedMeal;
+  eaten: boolean;
+  onSwap: (() => void) | undefined;
+  onEaten: (() => void) | undefined;
+}) {
+  return (
+    <li className="flex items-start gap-3 border-b border-border">
+      <details className="group min-w-0 flex-1">
+        <summary className="flex cursor-pointer list-none items-center gap-3 py-4 focus-visible:outline-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block text-muted-foreground">
+              {meal.slot}, {meal.kcal} cal
+            </span>
+            <span className="block text-lg font-bold leading-tight">{meal.title}</span>
+          </span>
+          <ChevronDown
+            className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <div className="pb-5">
+          <ul>
+            {meal.items.map((item, i) => (
+              <li key={`${item.name}-${i}`} className="flex justify-between gap-3 py-1">
+                <span>{item.name}</span>
+                <span className="font-semibold">{item.amount}</span>
+              </li>
+            ))}
+          </ul>
+          {meal.steps.length > 0 && (
+            <ol className="mt-3 list-decimal space-y-1 pl-5 text-muted-foreground">
+              {meal.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          )}
+          <p className="mt-3 text-sm text-muted-foreground">
+            Protein {meal.protein} g, carbs {meal.carbs} g, fat {meal.fat} g
+          </p>
+          {onSwap && (
+            <button type="button" className={cn(SOFT_BUTTON, "mt-4")} onClick={onSwap}>
+              Pick another meal
+            </button>
+          )}
+        </div>
+      </details>
+      {onEaten && (
+        <button
+          type="button"
+          aria-pressed={eaten}
+          aria-label={`I ate ${meal.title}`}
+          onClick={onEaten}
+          className={cn(
+            "mt-3 flex size-14 shrink-0 items-center justify-center rounded-2xl transition-colors",
+            eaten ? "bg-black text-gold" : "bg-muted text-muted-foreground hover:bg-neutral-200",
+          )}
+        >
+          <Check className="size-6" />
+        </button>
+      )}
+    </li>
+  );
+}
 
 /** Says what was left out, or why there is no meal plan. */
 function AllergyNote({ allergies, hasMeals }: { allergies: Allergies; hasMeals: boolean }) {
@@ -543,8 +463,8 @@ function AllergyNote({ allergies, hasMeals }: { allergies: Allergies; hasMeals: 
         {allergies.unclear && hasMeals
           ? "We can't check every food for that. Your coach made these meals, so read every label."
           : allergies.unclear
-          ? "We can't check every food for that, so we don't suggest meals. Pick your own and read every label."
-          : "Labels change. Always read them before you eat."}
+            ? "We can't check every food for that, so we don't suggest meals. Pick your own and read every label."
+            : "Labels change. Always read them before you eat."}
       </p>
       {allergies.unclear && allergies.names.length === 0 && (
         <Link to="/onboarding" className="mt-2 inline-flex min-h-11 items-center underline">
@@ -555,171 +475,79 @@ function AllergyNote({ allergies, hasMeals }: { allergies: Allergies; hasMeals: 
   );
 }
 
-function MealPlanCard({
-  coachMeals,
-  macros,
-  onboarding,
-  onLog,
-}: {
-  coachMeals: CoachMeals;
-  macros: MacroTargets;
-  onboarding: Onboarding | null;
-  onLog: (m: PlannedMeal) => void;
-}) {
-  const [day, setDay] = React.useState(() => new Date().getDay());
-  const allergies = React.useMemo(() => allergiesOf(onboarding), [onboarding]);
-  const plan = React.useMemo(
-    () => mealsOnDay(coachMeals, macros, onboarding, day),
-    [coachMeals, macros, onboarding, day],
-  );
-  const total = plan.reduce(
-    (a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein, carbs: a.carbs + m.carbs, fat: a.fat + m.fat }),
-    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
-  );
-  return (
-    <div className="border border-border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="dp-kicker">Your meal plan</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {coachMeals.days || coachMeals.targets ? "Changed by your coach" : "Built from your answers"} · target {macros.kcal} kcal · P {macros.protein}g · C{" "}
-            {macros.carbs}g · F {macros.fat}g
-          </p>
-        </div>
-        <Select value={String(day)} onValueChange={(v) => setDay(Number(v))}>
-          <SelectTrigger className="w-36">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {DAY_NAMES.map((d, i) => (
-              <SelectItem key={d} value={String(i)}>
-                {d}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <AllergyNote allergies={allergies} hasMeals={plan.length > 0} />
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {plan.map((m, i) => (
-          <div key={`${m.slot}-${i}`} className="flex flex-col border border-border p-4">
-            <p className="dp-kicker">{m.slot}</p>
-            <p className="dp-display mt-1 text-base font-bold uppercase">{m.title}</p>
-            <ul className="mt-2 flex-1 space-y-1 text-sm">
-              {m.items.map((it) => (
-                <li key={it.name} className="flex justify-between gap-2">
-                  <span>{it.name}</span>
-                  <span className="text-muted-foreground">{it.amount}</span>
-                </li>
-              ))}
-            </ul>
-            {m.steps.length > 0 && <details className="mt-3 text-sm">
-              <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider">
-                Recipe
-              </summary>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-                {m.steps.map((st) => (
-                  <li key={st}>{st}</li>
-                ))}
-              </ol>
-            </details>}
-            <p className="mt-3 text-xs text-muted-foreground">
-              {m.kcal} kcal · P {m.protein}g · C {m.carbs}g · F {m.fat}g
-            </p>
-            <Button size="sm" variant="outline" className="mt-3 font-bold" onClick={() => onLog(m)}>
-              <Plus className="mr-1 h-4 w-4" /> Log this meal
-            </Button>
-          </div>
-        ))}
-      </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Plan total: {total.kcal} kcal · P {total.protein}g · C {total.carbs}g · F {total.fat}g
-      </p>
-      <GroceryList coachMeals={coachMeals} macros={macros} onboarding={onboarding} day={day} />
-    </div>
-  );
-}
+function Shopping({ mealsOn }: { mealsOn: (dayIndex: number) => PlannedMeal[] }) {
+  const [week, setWeek] = React.useState(true);
+  const [bought, setBought] = React.useState<string[]>([]);
+  const list = buildGroceryList(mealsOn, week ? undefined : [new Date().getDay()]);
 
-const fmtQty = (q: number, unit: string) =>
-  unit === "g" && q >= 1000
-    ? `${(q / 1000).toFixed(1)}kg`
-    : unit === "ml" && q >= 1000
-      ? `${(q / 1000).toFixed(1)}L`
-      : `${q}${/^(g|ml)$/.test(unit) ? "" : " "}${unit}`;
-
-function GroceryList({
-  coachMeals,
-  macros,
-  onboarding,
-  day,
-}: {
-  coachMeals: CoachMeals;
-  macros: MacroTargets;
-  onboarding: Onboarding | null;
-  day: number;
-}) {
-  const [scope, setScope] = React.useState<"week" | "day">("week");
-  const [checked, setChecked] = React.useState<Set<string>>(new Set());
-  const list = React.useMemo(
-    () => buildGroceryList(macros, onboarding, scope === "week" ? undefined : [day], (d) =>
-        mealsOnDay(coachMeals, macros, onboarding, d),
-      ),
-    [coachMeals, macros, onboarding, scope, day],
-  );
   const copy = async () => {
-    const text = list.map((g) => `- ${g.name}: ${fmtQty(g.qty, g.unit)}`).join("\n");
     try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Grocery list copied.");
+      await navigator.clipboard.writeText(
+        list
+          .map((item) => `${item.name}: ${shopAmount(item.name, item.qty, item.unit)}`)
+          .join("\n"),
+      );
+      toast.success("List copied.");
     } catch {
-      toast.error("Couldn't copy — select the list manually.");
+      toast.error("It could not be copied.");
     }
   };
+
   return (
-    <div className="mt-5 border-t border-border pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="dp-kicker">Grocery list</p>
-        <div className="flex gap-2">
-          <Button size="sm" variant={scope === "week" ? "default" : "outline"} onClick={() => setScope("week")}>
-            Whole week
-          </Button>
-          <Button size="sm" variant={scope === "day" ? "default" : "outline"} onClick={() => setScope("day")}>
-            {DAY_NAMES[day]}
-          </Button>
-          <Button size="sm" variant="outline" onClick={copy}>
-            Copy
-          </Button>
-        </div>
+    <div>
+      <div className="grid grid-cols-2 gap-2">
+        <Choice active={week} onClick={() => setWeek(true)}>
+          Whole week
+        </Choice>
+        <Choice active={!week} onClick={() => setWeek(false)}>
+          Today
+        </Choice>
       </div>
-      <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        {list.map((g) => {
-          const key = `${g.name}|${g.unit}`;
-          const on = checked.has(key);
+      {list.length === 0 && <p className="mt-5 text-lg">There are no meals to shop for.</p>}
+      <ul className="mt-3">
+        {list.map((item) => {
+          const key = `${item.name}|${item.unit}`;
+          const done = bought.includes(key);
           return (
-            <li key={key}>
-              <label className="flex cursor-pointer items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() =>
-                      setChecked((s) => {
-                        const n = new Set(s);
-                        if (n.has(key)) n.delete(key);
-                        else n.add(key);
-                        return n;
-                      })
-                    }
-                    className="accent-foreground"
-                  />
-                  <span className={on ? "text-muted-foreground line-through" : ""}>{g.name}</span>
+            <li key={key} className="border-b border-border">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={done}
+                onClick={() =>
+                  setBought((all) => (done ? all.filter((k) => k !== key) : [...all, key]))
+                }
+                className="flex min-h-14 w-full items-center gap-4 py-2 text-left focus-visible:outline-2 focus-visible:outline-foreground"
+              >
+                <span
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-lg",
+                    done ? "bg-black text-gold" : "bg-neutral-200",
+                  )}
+                >
+                  {done && <Check className="size-4" strokeWidth={3} />}
                 </span>
-                <span className="text-muted-foreground">{fmtQty(g.qty, g.unit)}</span>
-              </label>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 font-semibold",
+                    done && "text-muted-foreground line-through",
+                  )}
+                >
+                  {item.name}
+                </span>
+                <span className="text-muted-foreground">
+                  {shopAmount(item.name, item.qty, item.unit)}
+                </span>
+              </button>
             </li>
           );
         })}
       </ul>
+      {list.length > 0 && (
+        <button type="button" className={cn(SOFT_BUTTON, "mt-5")} onClick={() => void copy()}>
+          Copy the list
+        </button>
+      )}
     </div>
   );
 }

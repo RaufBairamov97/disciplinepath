@@ -10,7 +10,8 @@ import {
   buildMealPlan,
   foodProblems,
   MEAL_SLOTS,
-  type PlannedItem,
+  readAmount,
+  type MealChoices,
   type PlannedMeal,
 } from "./meal-plan";
 import { dateInWeek, DAYS } from "./training-week";
@@ -203,16 +204,11 @@ export function jointWarning(name: string, joints: string[]): string | null {
 
 /* Meals --------------------------------------------------------------- */
 
-const readAmount = (amount: string): Pick<PlannedItem, "qty" | "unit"> => {
-  const parts = /^(\d+(?:\.\d+)?)\s*(.*)$/.exec(amount);
-  return parts ? { qty: Number(parts[1]), unit: parts[2] ?? "" } : { qty: 1, unit: amount };
-};
-
 const toPlannedMeal = (meal: CoachMeal): PlannedMeal => ({
   slot: meal.slot,
   title: meal.title,
   steps: meal.note ? [meal.note] : [],
-  items: meal.foods.map((food) => ({ ...food, ...readAmount(food.amount) })),
+  items: meal.foods.map((food) => ({ ...food, ...readAmount(food.name, food.amount) })),
   kcal: caloriesOf(meal),
   protein: meal.protein,
   carbs: meal.carbs,
@@ -243,10 +239,11 @@ export function mealsOnDay(
   macros: MacroTargets,
   onboarding: Onboarding | null,
   dayIndex = new Date().getDay(),
+  picked: MealChoices = {},
 ): PlannedMeal[] {
   const day = DAYS[(dayIndex + 6) % 7]!;
   const own = saved.days?.[day];
-  if (!own) return buildMealPlan(macros, onboarding, dayIndex);
+  if (!own) return buildMealPlan(macros, onboarding, dayIndex, picked);
   return own
     .filter((meal) => mealProblems(meal, onboarding).allergic.length === 0)
     .map(toPlannedMeal);

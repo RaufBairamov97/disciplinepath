@@ -9,6 +9,7 @@ import { PlanMeals } from "@/components/dp/plan-meals";
 import { PlanWorkouts } from "@/components/dp/plan-workouts";
 import { Choice } from "@/components/dp/plain";
 import { useAuth } from "@/lib/auth-context";
+import { workoutsInWeek } from "@/lib/coach-plan";
 import { fetchAssessment } from "@/lib/dp-assessments";
 import type { Onboarding } from "@/lib/dp-types";
 import { allergiesOf } from "@/lib/meal-plan";
@@ -110,6 +111,9 @@ function PlanPage() {
                 clientName={name}
                 onboarding={answers.data}
                 saved={plan.data.meals}
+                trainingDays={workoutsInWeek(plan.data.workouts, answers.data).sessions.map(
+                  (session) => session.day,
+                )}
               />
             </div>
           </>

@@ -23,6 +23,13 @@ const EXPERIENCE = [
   { value: "Returning", label: "Coming back" },
 ];
 
+/** Bodies burn differently, so the calorie formula asks. */
+const SEX = [
+  { value: "Male", label: "Male" },
+  { value: "Female", label: "Female" },
+  { value: "Not said", label: "Skip" },
+];
+
 const ACTIVITY = [
   { value: "sedentary", label: "Sitting" },
   { value: "light", label: "Light" },
@@ -112,6 +119,7 @@ type ConditionKey = (typeof CONDITIONS)[number]["key"];
 type Answers = {
   focus: string;
   days: number | null;
+  sex: string;
   age: string;
   feet: string;
   inches: string;
@@ -142,6 +150,7 @@ type Answers = {
 const EMPTY: Answers = {
   focus: "",
   days: null,
+  sex: "",
   age: "",
   feet: "",
   inches: "",
@@ -250,7 +259,7 @@ export function AssessmentWizard({
         ]),
     {
       title: "About you",
-      done: ageOk && heightOk && weightOk,
+      done: !!a.sex && ageOk && heightOk && weightOk,
       problem:
         a.age.length > 1 && !ageOk
           ? age < 18
@@ -261,6 +270,12 @@ export function AssessmentWizard({
             : a.weight.length > 2 && !weightOk && "Check your weight.",
       node: (
         <>
+          <ChoiceRow
+            label="Sex, for your calories"
+            options={SEX}
+            value={a.sex}
+            onPick={pick("sex")}
+          />
           <PlainField
             id="age"
             label="Age"
@@ -554,6 +569,7 @@ export function AssessmentWizard({
     );
     // The workout builder reads this line, so the wording has to stay the same.
     const profileNotes = [
+      `Sex: ${a.sex}`,
       `Experience: ${a.experience}`,
       `Training days: ${choice.days}`,
       `Session length: ${a.sessionLength}`,

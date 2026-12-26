@@ -180,6 +180,7 @@ export function demoClientState(): ClientState {
     ],
     dmEnabled: true,
     workoutNote: "",
+    mealChoices: {},
     completedWorkouts: [],
     healthConsent: {
       version: HEALTH_CONSENT_VERSION,

@@ -24,6 +24,7 @@ import { todayKey, useDP } from "@/lib/dp-store";
 import { badgeById } from "@/lib/gamification";
 import { BOOKING_MIN, COACHING_MIN, NUTRITION_MIN } from "@/lib/plans";
 import { DAY_NAMES, isDone } from "@/lib/training-week";
+import { dayTargets } from "@/lib/fuel";
 import { useMyWorkouts } from "@/lib/use-coach-plan";
 import { useFinishWorkout } from "@/lib/use-finish-workout";
 import { useUnreadMessages } from "@/lib/use-messaging";
@@ -79,7 +80,9 @@ function ClientHome() {
   const startNow = next?.today && !doneToday;
 
   const eaten = c.food.filter((f) => f.date === todayKey()).reduce((sum, f) => sum + f.kcal, 0);
-  const left = c.macros ? Math.round(c.macros.kcal - eaten) : null;
+  const left = c.macros
+    ? Math.round(dayTargets(c.macros, c.onboarding, Boolean(next?.today)).kcal - eaten)
+    : null;
 
   const lastCheckIn = checkIns.data?.[0];
   const checkInDue =

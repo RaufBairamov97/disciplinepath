@@ -5,6 +5,7 @@
  * by weekday and are filtered by goal for variety.
  */
 import { readAllergies, type Allergies } from "./allergies";
+import { dietOf, mealsPerDay } from "./fuel";
 import type { MacroTargets, Onboarding } from "./dp-types";
 
 type Food = { name: string; p: number; c: number; f: number; unit?: "g" | "ml" }; // per 100g
@@ -65,11 +66,29 @@ const BREAKFAST: Template[] = [
   { title: "Chickpea hash", protein: F.chickpeas, carb: F.sweetPotato, fat: F.olive,
     extras: [x("Zucchini", 80, "g"), x("Baby spinach", 40, "g"), x("Salt", 1, "pinch")],
     steps: ["Dice the sweet potato small and fry in the oil 10–12 min.", "Add chickpeas and diced zucchini for 5 min.", "Stir in the spinach and salt."] },
+  { title: "Oat pancakes", protein: F.whites, carb: F.oats, fat: F.eggs,
+    extras: [x("Blueberries", 60, "g"), x("Cinnamon", 1, "tsp")],
+    steps: ["Blend the oats, eggs, egg whites and cinnamon.", "Fry small pancakes in a non-stick pan, 2 min per side.", "Top with the blueberries."] },
+  { title: "Cottage cheese toast", protein: F.cottage, carb: F.bread, fat: F.avocado,
+    extras: [x("Cherry tomatoes", 80, "g"), x("Salt & pepper", 1, "pinch")],
+    steps: ["Toast the bread.", "Spread the avocado, then the cottage cheese.", "Top with halved tomatoes, salt and pepper."] },
+  { title: "Overnight oats", protein: F.greek, carb: F.oats, fat: F.almonds,
+    extras: [x("Blueberries", 60, "g"), x("Honey", 1, "tsp")],
+    steps: ["Mix the oats and yogurt with a splash of water.", "Leave in the fridge overnight.", "Top with blueberries, almonds and honey."] },
+  { title: "Egg & potato skillet", protein: F.eggs, carb: F.potato, fat: F.olive,
+    extras: [x("Bell pepper", 60, "g"), x("Onion", 30, "g"), x("Salt & pepper", 1, "pinch")],
+    steps: ["Fry the diced potatoes in the oil for 12 min.", "Add the pepper and onion for 4 min.", "Crack in the eggs, cover and cook until set."] },
+  { title: "Beef & potato hash", protein: F.beef, carb: F.potato, fat: F.olive,
+    extras: [x("Onion", 40, "g"), x("Bell pepper", 60, "g"), x("Salt", 1, "pinch")],
+    steps: ["Fry the diced potatoes in the oil for 12 min.", "Add the beef, onion and pepper.", "Cook for 7 min until the beef is browned."] },
+  { title: "Lentil & potato hash", protein: F.lentils, carb: F.potato, fat: F.olive,
+    extras: [x("Onion", 40, "g"), x("Baby spinach", 40, "g"), x("Salt", 1, "pinch")],
+    steps: ["Fry the diced potatoes in the oil for 12 min.", "Add the onion for 4 min.", "Stir in the lentils and spinach until warm."] },
 ];
 const LUNCH: Template[] = [
   { title: "Chicken rice bowl", protein: F.chicken, carb: F.rice, fat: F.olive,
     extras: [x("Mixed salad leaves", 60, "g"), x("Cucumber", 80, "g"), x("Lemon", 0.5, "pc"), x("Garlic", 1, "clove"), x("Paprika", 1, "tsp")],
-    steps: ["Season chicken with paprika, crushed garlic, salt and half the oil.", "Pan-fry 5–6 min per side until 74°C inside; rest and slice.", "Serve over rice with leaves and cucumber, dressed with lemon and the rest of the oil."] },
+    steps: ["Season chicken with paprika, crushed garlic, salt and half the oil.", "Pan-fry 5–6 min per side until 165°F inside; rest and slice.", "Serve over rice with leaves and cucumber, dressed with lemon and the rest of the oil."] },
   { title: "Turkey quinoa bowl", protein: F.turkey, carb: F.quinoa, fat: F.avocado,
     extras: [x("Cherry tomatoes", 80, "g"), x("Cucumber", 80, "g"), x("Cumin", 1, "tsp"), x("Lime", 0.5, "pc")],
     steps: ["Brown turkey mince with cumin, salt and pepper, 6–8 min.", "Layer quinoa, turkey, tomatoes and cucumber.", "Top with sliced avocado and a squeeze of lime."] },
@@ -82,6 +101,24 @@ const LUNCH: Template[] = [
   { title: "Lentil quinoa bowl", protein: F.lentils, carb: F.quinoa, fat: F.olive,
     extras: [x("Cucumber", 80, "g"), x("Zucchini", 80, "g"), x("Salt", 1, "pinch")],
     steps: ["Warm the lentils and quinoa.", "Add diced cucumber and grated zucchini.", "Dress with the oil and salt."] },
+  { title: "Turkey wrap", protein: F.turkey, carb: F.wrap, fat: F.avocado,
+    extras: [x("Mixed salad leaves", 40, "g"), x("Salsa", 2, "tbsp")],
+    steps: ["Brown the turkey for 6 to 8 min.", "Warm the wrap.", "Fill with turkey, avocado, leaves and salsa, then roll."] },
+  { title: "Salmon rice bowl", protein: F.salmon, carb: F.rice, fat: F.avocado,
+    extras: [x("Cucumber", 80, "g"), x("Soy sauce", 1, "tbsp"), x("Lime", 0.5, "pc")],
+    steps: ["Bake the salmon at 400°F for 12 to 15 min.", "Flake it over the rice.", "Add cucumber, avocado, soy sauce and lime."] },
+  { title: "Beef burrito bowl", protein: F.beef, carb: F.rice, fat: F.avocado,
+    extras: [x("Kidney beans (drained)", 60, "g"), x("Salsa", 2, "tbsp"), x("Lime", 0.5, "pc")],
+    steps: ["Brown the beef for 6 to 8 min.", "Warm the beans.", "Serve over rice with salsa, avocado and lime."] },
+  { title: "Chickpea salad bowl", protein: F.chickpeas, carb: F.quinoa, fat: F.olive,
+    extras: [x("Cucumber", 80, "g"), x("Cherry tomatoes", 80, "g"), x("Lemon", 0.5, "pc")],
+    steps: ["Mix the chickpeas and quinoa.", "Add the chopped cucumber and tomatoes.", "Dress with the oil and lemon."] },
+  { title: "Chicken & potato salad", protein: F.chicken, carb: F.potato, fat: F.olive,
+    extras: [x("Green beans", 100, "g"), x("Mixed salad leaves", 40, "g"), x("Lemon", 0.5, "pc")],
+    steps: ["Boil the diced potatoes for 12 min. Add the beans for the last 4 min.", "Pan-fry the chicken 5–6 min per side until 165°F inside.", "Mix with the leaves, oil and lemon."] },
+  { title: "Egg fried rice", protein: F.eggs, carb: F.rice, fat: F.olive,
+    extras: [x("Stir-fry vegetables", 150, "g"), x("Soy sauce", 1, "tbsp")],
+    steps: ["Fry the vegetables in the oil for 4 min.", "Push them aside and scramble the eggs.", "Add the rice and soy sauce and fry until hot."] },
 ];
 const SNACK: Template[] = [
   { title: "Cottage cheese & fruit", protein: F.cottage, carb: F.banana, fat: F.almonds,
@@ -98,33 +135,69 @@ const SNACK: Template[] = [
     steps: ["Brown the turkey in the oil, 6–8 min.", "Stir in the rice, diced cucumber and salt."] },
   { title: "Crispy chickpeas & fruit", protein: F.chickpeas, carb: F.banana, fat: F.olive,
     extras: [x("Salt", 1, "pinch")],
-    steps: ["Toss the chickpeas in the oil and salt.", "Roast at 200°C for 25 min until crisp.", "Eat with the banana."] },
+    steps: ["Toss the chickpeas in the oil and salt.", "Roast at 400°F for 25 min until crisp.", "Eat with the banana."] },
   { title: "Lentil & rice cup", protein: F.lentils, carb: F.rice, fat: F.olive,
     extras: [x("Cucumber", 60, "g"), x("Salt", 1, "pinch")],
     steps: ["Warm the lentils and rice.", "Stir in the oil, diced cucumber and salt."] },
+  { title: "Eggs & toast", protein: F.eggs, carb: F.bread, fat: F.avocado,
+    extras: [x("Salt & pepper", 1, "pinch")],
+    steps: ["Boil the eggs for 8 min.", "Toast the bread and spread the avocado.", "Slice the eggs on top."] },
+  { title: "Oat shake", protein: F.whey, carb: F.oats, fat: F.almonds,
+    extras: [x("Milk or water", 300, "ml"), x("Ice", 4, "cubes")],
+    steps: ["Blend everything for 45 seconds."] },
+  { title: "Chicken & avocado cup", protein: F.chicken, carb: F.rice, fat: F.avocado,
+    extras: [x("Lime", 0.5, "pc"), x("Salt", 1, "pinch")],
+    steps: ["Pan-fry the chicken 5–6 min per side until 165°F inside.", "Dice it into the rice.", "Add avocado, lime and salt."] },
+  { title: "Tofu & sweet potato bites", protein: F.tofu, carb: F.sweetPotato, fat: F.olive,
+    extras: [x("Paprika", 1, "tsp"), x("Salt", 1, "pinch")],
+    steps: ["Cube the tofu and sweet potato.", "Toss in the oil, paprika and salt.", "Roast at 400°F for 25 min."] },
+  { title: "Cottage cheese & berries", protein: F.cottage, carb: F.berries, fat: F.almonds,
+    extras: [x("Honey", 1, "tsp")],
+    steps: ["Spoon the cottage cheese into a bowl.", "Top with berries, almonds and honey."] },
 ];
 const DINNER: Template[] = [
   { title: "Salmon & potatoes", protein: F.salmon, carb: F.potato, fat: F.olive,
     extras: [x("Green beans", 150, "g"), x("Lemon", 0.5, "pc"), x("Dill", 1, "tsp"), x("Garlic", 1, "clove")],
-    steps: ["Halve potatoes, toss in half the oil and roast at 200°C for 30 min.", "Add salmon with lemon slices and dill to the tray for the last 12–15 min.", "Steam beans 4–5 min; toss with remaining oil and crushed garlic."] },
+    steps: ["Halve potatoes, toss in half the oil and roast at 400°F for 30 min.", "Add salmon with lemon slices and dill to the tray for the last 12–15 min.", "Steam beans 4–5 min; toss with remaining oil and crushed garlic."] },
   { title: "Beef & sweet potato", protein: F.beef, carb: F.sweetPotato, fat: F.olive,
     extras: [x("Zucchini", 120, "g"), x("Red onion", 60, "g"), x("Smoked paprika", 1, "tsp"), x("Rosemary", 1, "tsp")],
-    steps: ["Cube sweet potato, zucchini and onion; toss with oil, paprika and rosemary; roast at 200°C for 25–30 min.", "Season beef and sear 3–4 min per side; rest 5 min and slice."] },
+    steps: ["Cube sweet potato, zucchini and onion; toss with oil, paprika and rosemary; roast at 400°F for 25–30 min.", "Season beef and sear 3–4 min per side; rest 5 min and slice."] },
   { title: "White fish & rice", protein: F.cod, carb: F.rice, fat: F.avocado,
     extras: [x("Asparagus", 120, "g"), x("Lime", 0.5, "pc"), x("Garlic", 1, "clove"), x("Fresh coriander", 1, "tbsp")],
-    steps: ["Season fish with garlic, salt and lime zest; bake at 200°C for 12 min.", "Griddle asparagus 4–5 min.", "Serve over rice with sliced avocado, coriander and lime juice."] },
+    steps: ["Season fish with garlic, salt and lime zest; bake at 400°F for 12 min.", "Griddle asparagus 4–5 min.", "Serve over rice with sliced avocado, coriander and lime juice."] },
   { title: "Turkey chilli", protein: F.turkey, carb: F.rice, fat: F.olive,
     extras: [x("Kidney beans (drained)", 80, "g"), x("Chopped tomatoes", 200, "g"), x("Bell pepper", 80, "g"), x("Onion", 60, "g"), x("Chilli powder", 1, "tsp"), x("Cumin", 1, "tsp")],
     steps: ["Soften diced onion and pepper in the oil, 5 min.", "Add turkey and brown, then spices for 1 min.", "Add tomatoes and beans; simmer 15 min. Serve over rice."] },
   { title: "Chicken & roast vegetables", protein: F.chicken, carb: F.sweetPotato, fat: F.olive,
     extras: [x("Zucchini", 120, "g"), x("Broccoli", 100, "g"), x("Rosemary", 1, "tsp")],
-    steps: ["Dice the vegetables, toss with oil and rosemary, roast at 200°C for 25–30 min.", "Pan-fry the chicken 5–6 min per side until 74°C inside."] },
+    steps: ["Dice the vegetables, toss with oil and rosemary, roast at 400°F for 25–30 min.", "Pan-fry the chicken 5–6 min per side until 165°F inside."] },
   { title: "Lentil stew", protein: F.lentils, carb: F.potato, fat: F.olive,
     extras: [x("Zucchini", 120, "g"), x("Baby spinach", 60, "g"), x("Rosemary", 1, "tsp")],
     steps: ["Dice the potatoes and simmer in water 12 min.", "Add lentils, diced zucchini, rosemary and oil for 8 min.", "Stir in the spinach."] },
   { title: "Tofu & broccoli", protein: F.tofu, carb: F.rice, fat: F.olive,
     extras: [x("Broccoli", 150, "g"), x("Garlic", 1, "clove"), x("Lemon", 0.5, "pc")],
     steps: ["Cube the tofu and fry in the oil until golden, 6–8 min.", "Add broccoli and garlic with a splash of water for 4 min.", "Serve over rice with lemon."] },
+  { title: "Beef pasta", protein: F.beef, carb: F.pasta, fat: F.olive,
+    extras: [x("Chopped tomatoes", 200, "g"), x("Onion", 60, "g"), x("Garlic", 1, "clove"), x("Parmesan", 10, "g")],
+    steps: ["Fry the onion and garlic in the oil for 5 min.", "Add the beef and brown it.", "Add the tomatoes and simmer for 15 min.", "Serve over pasta with parmesan."] },
+  { title: "Spiced chicken & rice", protein: F.chicken, carb: F.rice, fat: F.olive,
+    extras: [x("Chopped tomatoes", 200, "g"), x("Onion", 60, "g"), x("Cumin", 1, "tsp"), x("Chilli powder", 1, "tsp")],
+    steps: ["Fry the onion in the oil for 5 min.", "Add diced chicken and the spices for 6 min.", "Add the tomatoes and simmer for 12 min until the chicken is 165°F inside.", "Serve over rice."] },
+  { title: "Salmon & quinoa", protein: F.salmon, carb: F.quinoa, fat: F.olive,
+    extras: [x("Asparagus", 120, "g"), x("Lemon", 0.5, "pc"), x("Dill", 1, "tsp")],
+    steps: ["Put the salmon and asparagus on a tray with the oil and dill.", "Bake at 400°F for 12 to 15 min.", "Serve over quinoa with lemon."] },
+  { title: "Chickpea & tomato stew", protein: F.chickpeas, carb: F.rice, fat: F.olive,
+    extras: [x("Chopped tomatoes", 200, "g"), x("Onion", 60, "g"), x("Baby spinach", 60, "g"), x("Cumin", 1, "tsp")],
+    steps: ["Fry the onion in the oil for 5 min.", "Add cumin, chickpeas and tomatoes. Simmer for 12 min.", "Stir in the spinach and serve over rice."] },
+  { title: "Turkey meatballs & pasta", protein: F.turkey, carb: F.pasta, fat: F.olive,
+    extras: [x("Chopped tomatoes", 200, "g"), x("Zucchini", 100, "g"), x("Garlic", 1, "clove")],
+    steps: ["Roll the turkey into small balls and brown them in the oil.", "Add garlic, diced zucchini and tomatoes.", "Simmer for 15 min until the turkey is 165°F inside. Serve over pasta."] },
+  { title: "Fish tacos", protein: F.cod, carb: F.wrap, fat: F.avocado,
+    extras: [x("Mixed salad leaves", 40, "g"), x("Salsa", 3, "tbsp"), x("Lime", 0.5, "pc")],
+    steps: ["Bake the fish at 400°F for 12 min.", "Warm the wraps.", "Fill with flaked fish, leaves, avocado, salsa and lime."] },
+  { title: "Beef stir-fry", protein: F.beef, carb: F.rice, fat: F.olive,
+    extras: [x("Stir-fry vegetables", 200, "g"), x("Soy sauce", 1, "tbsp"), x("Garlic", 1, "clove")],
+    steps: ["Fry sliced beef in the oil for 3 min and take it out.", "Fry the vegetables and garlic for 4 min.", "Add the beef and soy sauce. Serve over rice."] },
 ];
 
 export type PlannedItem = { name: string; amount: string; qty: number; unit: string };
@@ -132,6 +205,8 @@ export const MEAL_SLOTS = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 export type PlannedMeal = {
   slot: (typeof MEAL_SLOTS)[number];
   title: string;
+  /** Its place in the day. Only on meals the app made, which people can swap. */
+  place?: number;
   steps: string[];
   items: PlannedItem[];
   kcal: number;
@@ -140,7 +215,13 @@ export type PlannedMeal = {
   fat: number;
 };
 
-const SHARES = { Breakfast: 0.25, Lunch: 0.3, Snack: 0.15, Dinner: 0.3 } as const;
+/** What each meal is of the day, by how many meals someone eats. */
+const DAYS_OF_MEALS: Record<number, [slot: (typeof MEAL_SLOTS)[number], share: number][]> = {
+  2: [["Lunch", 0.5], ["Dinner", 0.5]],
+  3: [["Breakfast", 0.3], ["Lunch", 0.35], ["Dinner", 0.35]],
+  4: [["Breakfast", 0.25], ["Lunch", 0.3], ["Snack", 0.15], ["Dinner", 0.3]],
+  5: [["Breakfast", 0.25], ["Snack", 0.12], ["Lunch", 0.26], ["Snack", 0.12], ["Dinner", 0.25]],
+};
 const round5 = (n: number) => Math.max(0, Math.round(n / 5) * 5);
 
 /**
@@ -185,8 +266,7 @@ function extrasMacros(t: Template) {
   return { p, c, f };
 }
 
-function solve(slot: PlannedMeal["slot"], t: Template, target: MacroTargets): PlannedMeal {
-  const share = SHARES[slot];
+function solve(slot: PlannedMeal["slot"], share: number, t: Template, target: MacroTargets): PlannedMeal {
   const ex = extrasMacros(t);
   // Extras contribute real calories — solve the main portions for what remains.
   const P = Math.max(0, target.protein * share - ex.p);
@@ -218,9 +298,9 @@ function solve(slot: PlannedMeal["slot"], t: Template, target: MacroTargets): Pl
 
   const items: PlannedItem[] = parts
     .filter(([, g]) => g > 0)
-    .map(([food, g]) => ({ name: food.name, amount: `${g}${food.unit ?? "g"}`, qty: g, unit: food.unit ?? "g" }));
+    .map(([food, g]) => ({ name: food.name, amount: kitchenAmount(food.name, g, food.unit ?? "g"), qty: g, unit: food.unit ?? "g" }));
   for (const e of t.extras)
-    items.push({ name: e.name, amount: `${e.qty}${/^(g|ml)$/.test(e.unit) ? "" : " "}${e.unit}`, qty: e.qty, unit: e.unit });
+    items.push({ name: e.name, amount: e.unit === "pc" ? "1/2" : kitchenAmount(e.name, e.qty, e.unit), qty: e.qty, unit: e.unit });
 
   return {
     slot,
@@ -234,6 +314,64 @@ function solve(slot: PlannedMeal["slot"], t: Template, target: MacroTargets): Pl
   };
 }
 
+/** Foods people count instead of weigh: grams of one, and its name. */
+const PIECES: Record<string, { grams: number; one: string; many: string }> = {
+  "Whole eggs": { grams: 50, one: "egg", many: "eggs" },
+  "Wholegrain bread": { grams: 40, one: "slice", many: "slices" },
+  "Wholegrain wrap": { grams: 65, one: "wrap", many: "wraps" },
+  Banana: { grams: 120, one: "banana", many: "bananas" },
+  Avocado: { grams: 140, one: "avocado", many: "avocados" },
+};
+const GRAMS_PER_OZ = 28.35;
+const half = (n: number) => Math.max(0.5, Math.round(n * 2) / 2);
+const quarter = (n: number) => Math.max(0.25, Math.round(n * 4) / 4);
+
+/** Grams and milliliters as an American kitchen measures them. */
+export function kitchenAmount(name: string, qty: number, unit: string): string {
+  const piece = PIECES[name];
+  if (unit === "g" && piece) {
+    const count = piece.one === "egg" ? Math.max(1, Math.round(qty / piece.grams)) : half(qty / piece.grams);
+    return `${count} ${count <= 1 ? piece.one : piece.many}`;
+  }
+  if (unit === "g") return `${half(qty / GRAMS_PER_OZ)} oz`;
+  if (unit === "ml") {
+    if (qty < 12) return `${half(qty / 5)} tsp`;
+    if (qty < 60) return `${half(qty / 15)} tbsp`;
+    const cups = quarter(qty / 240);
+    return `${cups} ${cups <= 1 ? "cup" : "cups"}`;
+  }
+  return `${qty} ${unit}`.trim();
+}
+
+/** The same for a whole shopping trip. */
+export function shopAmount(name: string, qty: number, unit: string): string {
+  if (unit === "g" && !PIECES[name] && qty >= 16 * GRAMS_PER_OZ)
+    return `${Math.round((qty / 453.6) * 10) / 10} lb`;
+  if (unit === "ml") return `${Math.max(1, Math.round(qty / 29.6))} fl oz`;
+  if (unit === "g" && PIECES[name]) return kitchenAmount(name, Math.ceil(qty / PIECES[name].grams) * PIECES[name].grams, unit);
+  return kitchenAmount(name, qty, unit);
+}
+
+/** Reads an amount a coach typed, in grams where that is possible, so lists add up. */
+export function readAmount(name: string, amount: string): { qty: number; unit: string } {
+  const parts = /^(\d+(?:\.\d+)?)\s*(.*)$/.exec(amount);
+  if (!parts) return { qty: 1, unit: amount };
+  const qty = Number(parts[1]);
+  const unit = (parts[2] ?? "").toLowerCase();
+  const piece = PIECES[name];
+  if (piece && (unit === piece.one || unit === piece.many)) return { qty: qty * piece.grams, unit: "g" };
+  const factor: Record<string, [number, string]> = {
+    oz: [GRAMS_PER_OZ, "g"],
+    lb: [453.6, "g"],
+    cup: [240, "ml"],
+    cups: [240, "ml"],
+  };
+  const [times, to] = factor[unit] ?? [1, parts[2] ?? ""];
+  return { qty: qty * times, unit: to };
+}
+
+const TEMPLATES = { Breakfast: BREAKFAST, Lunch: LUNCH, Snack: SNACK, Dinner: DINNER };
+const GRAINS = /oats|rice|pasta|bread|quinoa|wrap/i;
 const ALL_MEALS = [...BREAKFAST, ...LUNCH, ...SNACK, ...DINNER];
 const foodsIn = (t: Template) => [t.protein, t.carb, t.fat, ...t.extras].map((item) => item.name);
 const ALL_FOODS = [...new Set(ALL_MEALS.flatMap(foodsIn))];
@@ -243,9 +381,6 @@ export const allergiesOf = (onboarding: Onboarding | null): Allergies =>
 
 const MEAT_OR_FISH = /chicken|turkey|beef|salmon|fish|meat|pork|bacon|\bham\b|sausage|steak|lamb|veal|duck|\bcod\b|tuna|trout|sardine|anchov|shrimp|prawn|crab|lobster/i;
 const FROM_ANIMALS = /\beggs?\b|yogurt|whey|casein|cheese|parmesan|milk|honey|\bbutter\b|\bcream\b/i;
-
-const dietOf = (onboarding: Onboarding | null) =>
-  /Diet style: ([^·\n]+)/.exec(onboarding?.otherConditions ?? "")?.[1]?.trim();
 
 const breaksDiet = (diet: string | undefined, food: string) =>
   ((diet === "Vegetarian" || diet === "Vegan") && MEAT_OR_FISH.test(food)) ||
@@ -262,6 +397,23 @@ export function foodProblems(onboarding: Onboarding | null, foods: string[]) {
   };
 }
 
+/** Every meal someone can have in a slot. Never with an allergy, or against their diet. */
+function safeMeals(onboarding: Onboarding | null, slot: PlannedMeal["slot"]): Template[] {
+  const allergies = allergiesOf(onboarding);
+  if (allergies.unclear) return [];
+  const diet = dietOf(onboarding);
+  const fine = TEMPLATES[slot].filter((t) =>
+    foodsIn(t).every((food) => !allergies.blocks(food) && !breaksDiet(diet, food)),
+  );
+  // Breads, pasta and grains make no sense in a low carb day. Kept if nothing else is left.
+  const lowCarb = fine.filter((t) => !GRAINS.test(t.carb.name));
+  return diet === "Low carb" && lowCarb.length > 0 ? lowCarb : fine;
+}
+
+/** Meals someone picked themselves: the day and place in the day, with the meal's name. */
+export type MealChoices = Record<string, string>;
+export const choiceKey = (dayIndex: number, place: number) => `${dayIndex}-${place}`;
+
 /**
  * One day of meals. Foods the person is allergic to or does not eat are never
  * in it: a meal without a safe choice is left out.
@@ -270,36 +422,33 @@ export function buildMealPlan(
   macros: MacroTargets,
   onboarding: Onboarding | null,
   dayIndex = new Date().getDay(),
+  picked: MealChoices = {},
 ): PlannedMeal[] {
-  const allergies = allergiesOf(onboarding);
-  if (allergies.unclear) return [];
-  const diet = dietOf(onboarding);
-  const isFine = (t: Template) =>
-    foodsIn(t).every(
-      (food) =>
-        !allergies.blocks(food) &&
-        !breaksDiet(diet, food),
-    );
-  const meals: PlannedMeal[] = [];
-  const add = (slot: PlannedMeal["slot"], list: Template[], offset: number) => {
-    const fine = list.filter(isFine);
-    if (fine.length > 0) meals.push(solve(slot, fine[(dayIndex + offset) % fine.length]!, macros));
-  };
-  add("Breakfast", BREAKFAST, 0);
-  add("Lunch", LUNCH, 1);
-  add("Snack", SNACK, 2);
-  add("Dinner", DINNER, 3);
-  return meals;
+  return DAYS_OF_MEALS[mealsPerDay(onboarding)]!.flatMap(([slot, share], place) => {
+    const list = safeMeals(onboarding, slot);
+    const own = list.find((t) => t.title === picked[choiceKey(dayIndex, place)]);
+    const meal = own ?? list[(dayIndex + place) % list.length];
+    return meal ? [{ ...solve(slot, share, meal, macros), place }] : [];
+  });
+}
+
+/** Everything that fits in one place of the day, in the right size. */
+export function mealOptions(
+  macros: MacroTargets,
+  onboarding: Onboarding | null,
+  place: number,
+): PlannedMeal[] {
+  const [slot, share] = DAYS_OF_MEALS[mealsPerDay(onboarding)]![place] ?? [];
+  if (!slot || !share) return [];
+  return safeMeals(onboarding, slot).map((t) => ({ ...solve(slot, share, t, macros), place }));
 }
 
 export type GroceryItem = { name: string; qty: number; unit: string };
 
 /** Sums every ingredient across the given days into one shopping list. */
 export function buildGroceryList(
-  macros: MacroTargets,
-  onboarding: Onboarding | null,
+  mealsOn: (day: number) => PlannedMeal[],
   days: number[] = [0, 1, 2, 3, 4, 5, 6],
-  mealsOn = (day: number) => buildMealPlan(macros, onboarding, day),
 ): GroceryItem[] {
   const map = new Map<string, GroceryItem>();
   for (const d of days)

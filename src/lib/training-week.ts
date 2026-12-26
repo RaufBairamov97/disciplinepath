@@ -14,13 +14,17 @@ export const DAY_NAMES: Record<string, string> = {
 
 const weekdayIndex = (now: Date) => (now.getDay() + 6) % 7;
 
+/** "2026-12-28", on the person's own clock. */
+export const dateKey = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("-");
+
 /** The date of a weekday in the week of `now`, on the person's own clock. */
 export function dateInWeek(day: string, now = new Date()): string {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   d.setDate(d.getDate() - weekdayIndex(now) + DAYS.findIndex((d) => d === day));
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
-    .map((n) => String(n).padStart(2, "0"))
-    .join("-");
+  return dateKey(d);
 }
 
 export const isDone = (completed: string[], day: string, now?: Date) =>

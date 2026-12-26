@@ -19,7 +19,8 @@ import {
   type Waiver,
 } from "./dp-types";
 import { demoClientState } from "./dp-demo";
-import { doneThisWeek } from "./training-week";
+import { dateKey, doneThisWeek } from "./training-week";
+import { computeMacros } from "./fuel";
 import { fetchWaiver } from "./dp-waivers";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -65,8 +66,9 @@ type Ctx = {
 
 const DPContext = React.createContext<Ctx | null>(null);
 
+/** Today on the person's own clock, so an evening does not count as tomorrow. */
 export function todayKey() {
-  return new Date().toISOString().slice(0, 10);
+  return dateKey(new Date());
 }
 
 export function uid() {
@@ -82,21 +84,7 @@ export function recordChecksum(input: string) {
   return `dp1-${h.toString(16)}-${input.length}`;
 }
 
-export function computeMacros(o: Onboarding): MacroTargets {
-  const bmr = 10 * o.weight + 6.25 * o.height - 5 * o.age + 5;
-  const mult =
-    { sedentary: 1.2, light: 1.375, moderate: 1.55, high: 1.725, athlete: 1.9 }[o.activityLevel] ??
-    1.4;
-  let kcal = bmr * mult;
-  if (o.goal === "fat-loss") kcal -= 450;
-  if (o.goal === "muscle-gain") kcal += 350;
-  if (o.sleepHours < 6) kcal -= 100;
-  kcal = Math.round(kcal / 10) * 10;
-  const protein = Math.round(o.weight * (o.goal === "fat-loss" ? 2.2 : 2));
-  const fat = Math.round((kcal * 0.25) / 9);
-  const carbs = Math.max(60, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, carbs, fat, overriddenByCoach: false };
-}
+export { computeMacros };
 
 /** Audit entries are append-only: this helper is the only writer and never mutates history. */
 function appendAudit(c: ClientState, type: AuditEvent["type"], detail: string): ClientState {
@@ -161,7 +149,7 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
           checkin_rating: Math.round(((ci.energy + ci.recovery) / 2) * 10) / 10,
         });
       }
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayKey();
       const kcalFor = (d: string) =>
         c.food.filter((f) => f.date.slice(0, 10) === d).reduce((a, f) => a + f.kcal, 0);
       days.set(today, {

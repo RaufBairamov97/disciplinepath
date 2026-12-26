@@ -129,6 +129,8 @@ export type ClientState = {
   messages: Message[];
   dmEnabled: boolean;
   workoutNote: string;
+  /** Meals they picked instead of the app's own choice. */
+  mealChoices: Record<string, string>;
   /** The dates of the finished workouts, like "2026-12-28". */
   completedWorkouts: string[];
   healthConsent: Consent | null;
@@ -151,6 +153,7 @@ export const emptyClientState: ClientState = {
   messages: [],
   dmEnabled: true,
   workoutNote: "",
+  mealChoices: {},
   completedWorkouts: [],
   healthConsent: null,
   audit: [],
