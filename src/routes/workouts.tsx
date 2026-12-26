@@ -71,7 +71,7 @@ function WorkoutsPage() {
           photo={photos[plan.indexOf(session)] ?? FIRST_PHOTO}
           small={done ? "Done this week" : isToday ? "Today" : (DAY_NAMES[session.day] ?? "")}
           title={name ?? session.title}
-          detail={[kind, `${session.minutes} min`, `${exercises.length} exercises`]
+          detail={[kind, `about ${session.minutes} min`, `${exercises.length} exercises`]
             .filter(Boolean)
             .join(", ")}
           button={done ? "Do it again" : "Start"}

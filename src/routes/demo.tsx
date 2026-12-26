@@ -205,7 +205,7 @@ function Preview({ onboarding, saved }: { onboarding: Onboarding; saved: boolean
               </p>
               <p className="dp-display mt-1 text-base font-bold uppercase">{s.title}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {s.focus} · {s.minutes} min
+                {s.focus} · about {s.minutes} min
               </p>
               <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
                 {s.exercises.slice(0, 4).map((e, i) => (

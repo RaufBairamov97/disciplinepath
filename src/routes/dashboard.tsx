@@ -134,7 +134,11 @@ function ClientHome() {
                     : `Rest today. Next: ${DAY_NAMES[session.day]}`
                 }
                 title={name ?? ""}
-                detail={[kind, `${session.minutes} min`, `${session.exercises.length} exercises`]
+                detail={[
+                  kind,
+                  `about ${session.minutes} min`,
+                  `${session.exercises.length} exercises`,
+                ]
                   .filter(Boolean)
                   .join(", ")}
                 button={startNow ? "Start" : "Look"}
