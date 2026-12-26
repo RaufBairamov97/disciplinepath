@@ -1,7 +1,10 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
+import { MAIN_BUTTON } from "@/components/dp/plain";
+import { useBilling } from "@/hooks/use-billing";
 import { COACHING_MIN } from "@/lib/plans";
+import { cn } from "@/lib/utils";
 
 /**
  * Shows what a coaching feature looks like, blurred, when the member's plan
@@ -17,23 +20,29 @@ export function CoachingLocked({
   from?: number;
   children: React.ReactNode;
 }) {
+  const billing = useBilling().data;
+  const opensSoon = billing?.status === "trialing" && billing.amount >= from;
   return (
-    <div className="relative overflow-hidden border border-border bg-card">
+    <div className="relative min-h-72 overflow-hidden rounded-3xl bg-muted">
       <div inert aria-hidden className="pointer-events-none select-none p-5 blur-[6px]">
         {children}
       </div>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/60 p-5 text-center">
-        <Lock className="h-5 w-5" aria-hidden />
-        <p className="text-sm font-medium">
-          {feature}: from ${from} a month
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/60 p-5 text-center">
+        <Lock className="size-8" aria-hidden />
+        <p className="text-lg font-semibold">
+          {opensSoon
+            ? `${feature}: opens after your free week`
+            : `${feature}: from $${from} a month`}
         </p>
-        <p className="max-w-xs text-sm text-muted-foreground">
-          Your training stays open either way. See your plan under Billing in{" "}
-          <Link to="/settings" className="underline underline-offset-4">
-            Settings
+        {!opensSoon && (
+          <Link
+            to="/subscribe"
+            search={{ change: true, plan: from }}
+            className={cn(MAIN_BUTTON, "w-auto px-10")}
+          >
+            See plans
           </Link>
-          .
-        </p>
+        )}
       </div>
     </div>
   );

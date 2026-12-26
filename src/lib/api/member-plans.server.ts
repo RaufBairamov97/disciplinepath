@@ -2,16 +2,20 @@
  * Records what a member pays. The database rules read this row to decide who
  * gets coaching, so only the server writes it.
  */
+import { TRIAL_MAX } from "@/lib/plans";
 import { logger, serializeError } from "./logger.server";
 import { serviceClient } from "./supabase.server";
 
 /** Renewals can take a moment to settle, so access runs slightly past the period end. */
 const GRACE_MS = 2 * 86_400_000;
 
-/** Pass null when Stripe has no active subscription for the member. */
+/**
+ * Pass null when Stripe has no active subscription for the member. In the free
+ * week, coaching and in-person sessions stay closed whatever plan they picked.
+ */
 export async function recordStripePlan(
   userId: string,
-  subscription: { amount: number; currentPeriodEnd: string | null } | null,
+  subscription: { amount: number; periodEnd: string | null; trialing: boolean } | null,
 ): Promise<void> {
   try {
     const admin = serviceClient();
@@ -33,16 +37,17 @@ export async function recordStripePlan(
       return;
     }
 
-    const amount = Math.floor(subscription.amount);
-    // A plan the coach set by hand stays unless the member pays for more.
-    if (current?.source === "coach" && current.monthly_amount >= amount) return;
+    const paid = Math.floor(subscription.amount);
+    const amount = subscription.trialing ? Math.min(paid, TRIAL_MAX) : paid;
+    // A plan they have without Stripe stays unless they pay for more.
+    if (current && current.source !== "stripe" && current.monthly_amount >= amount) return;
 
     const { error } = await admin.from("member_plans").upsert({
       user_id: userId,
       monthly_amount: amount,
       source: "stripe",
-      valid_until: subscription.currentPeriodEnd
-        ? new Date(new Date(subscription.currentPeriodEnd).getTime() + GRACE_MS).toISOString()
+      valid_until: subscription.periodEnd
+        ? new Date(new Date(subscription.periodEnd).getTime() + GRACE_MS).toISOString()
         : null,
     });
     if (error) throw new Error(error.message);

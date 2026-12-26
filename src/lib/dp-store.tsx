@@ -54,6 +54,7 @@ type Ctx = {
   setOnboarding: (o: Onboarding) => void;
   setWaiver: (w: Omit<Waiver, "version" | "recordHash">) => void;
   setPayment: (p: Payment) => void;
+  clearPayment: () => void;
   setMacros: (m: MacroTargets) => void;
   addFood: (f: FoodEntry) => void;
   removeFood: (id: string) => void;
@@ -422,13 +423,14 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
                 amount: clampNumber(p.amount, 0, 10_000, 0),
                 promo: p.promo ? sanitizeLine(p.promo, 24) : null,
                 method: sanitizeLine(p.method, 40),
-                at: new Date().toISOString(),
+                at: Number.isNaN(Date.parse(p.at)) ? new Date().toISOString() : p.at,
               },
             },
             "payment-recorded",
-            `Subscription ${p.status} (demo, no card processed)`,
+            p.promo ? `Free week, then $${p.amount} a month` : `Plan: $${p.amount} a month`,
           ),
         ),
+      clearPayment: () => update((c) => ({ ...c, payment: null })),
       setMacros: (m) =>
         update((c) => ({
           ...c,

@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { DPProvider } from "../lib/dp-store";
 import { Toaster } from "@/components/ui/sonner";
+import { BillingSync } from "@/hooks/use-billing";
 import { PageTranslator } from "@/components/dp/page-translator";
 import { ThemeProvider } from "@/lib/theme";
 import { AuthProvider } from "@/lib/auth-context";
@@ -144,6 +145,7 @@ function RootComponent() {
             <DPErrorBoundary label="DP hit an unexpected error">
               <Outlet />
             </DPErrorBoundary>
+            <BillingSync />
             <Toaster position="top-center" />
             <PageTranslator />
           </DPProvider>

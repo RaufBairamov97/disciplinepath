@@ -2,7 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { changePlan, describe, findMember, startCheckout } from "@/lib/api/billing.server";
+import { logger, serializeError } from "@/lib/api/logger.server";
 import { recordStripePlan } from "@/lib/api/member-plans.server";
+import { PLAN_AMOUNTS } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe.server";
 
 function originFromRequest(): string {
@@ -10,103 +13,113 @@ function originFromRequest(): string {
   return origin || "https://dspn.lovable.app";
 }
 
-async function userEmail(context: {
+async function memberFrom(context: {
+  userId: string;
   supabase: {
     auth: { getUser: () => Promise<{ data: { user: { email?: string | null } | null } }> };
   };
   claims: { email?: string };
-}): Promise<string> {
-  const fromClaims = context.claims?.email;
-  if (fromClaims) return fromClaims;
-  const { data } = await context.supabase.auth.getUser();
-  if (!data?.user?.email) throw new Error("Your account has no email to charge");
-  return data.user.email;
+}): Promise<{ id: string; email: string }> {
+  const email =
+    context.claims?.email || (await context.supabase.auth.getUser()).data?.user?.email || null;
+  if (!email) throw new Error("Your account has no email to charge");
+  return { id: context.userId, email };
 }
 
-/** Creates a Stripe Checkout session for the chosen monthly contribution. */
+const planInput = (input: unknown) =>
+  z.object({ amount: z.number().refine((a) => PLAN_AMOUNTS.some((p) => p === a)) }).parse(input);
+
+export type Billing = {
+  /** `unknown` when Stripe could not be reached. `problem` when a payment failed. */
+  status: "none" | "trialing" | "active" | "problem" | "unknown";
+  /** What the plan costs a month. */
+  amount: number;
+  /** When the free week or the paid month ends. */
+  periodEnd: string | null;
+  /** Cancelled, but open until periodEnd. */
+  ending: boolean;
+  /** They have not had a free week yet. */
+  canTry: boolean;
+  /** The plan the database lets them use right now, in dollars. 0 is none. */
+  access: number;
+};
+
+/** What the signed-in member pays, checked with Stripe and saved for the database rules. */
+export const getBilling = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<Billing> => {
+    let billing: Omit<Billing, "access"> = {
+      status: "unknown",
+      amount: 0,
+      periodEnd: null,
+      ending: false,
+      canTry: false,
+    };
+    try {
+      const { live, canTry } = await findMember(getStripe(), await memberFrom(context));
+      billing = live
+        ? { ...describe(live), canTry }
+        : { status: "none", amount: 0, periodEnd: null, ending: false, canTry };
+      await recordStripePlan(
+        context.userId,
+        billing.status === "active" || billing.status === "trialing"
+          ? {
+              amount: billing.amount,
+              periodEnd: billing.periodEnd,
+              trialing: billing.status === "trialing",
+            }
+          : null,
+      );
+    } catch (error) {
+      // Members keep the plan already saved while Stripe is unreachable.
+      logger.error("Could not check Stripe", {
+        userId: context.userId,
+        error: serializeError(error),
+      });
+    }
+
+    const { data, error } = await context.supabase
+      .from("member_plans")
+      .select("monthly_amount, valid_until")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const open = data && (!data.valid_until || new Date(data.valid_until).getTime() > Date.now());
+    return { ...billing, access: open ? data.monthly_amount : 0 };
+  });
+
+/** Opens Stripe's card page for a plan. */
 export const createStripeCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ priceId: z.string().startsWith("price_") }).parse(input),
-  )
-  .handler(async ({ data, context }) => {
-    const stripe = getStripe();
-    const email = await userEmail(context);
+  .inputValidator(planInput)
+  .handler(async ({ data, context }) => ({
+    url: await startCheckout(
+      getStripe(),
+      await memberFrom(context),
+      data.amount,
+      originFromRequest(),
+    ),
+  }));
 
-    const customers = await stripe.customers.list({ email, limit: 1 });
-    const customerId = customers.data[0]?.id;
-
-    const session = await stripe.checkout.sessions.create({
-      ...(customerId ? { customer: customerId } : { customer_email: email }),
-      line_items: [{ price: data.priceId, quantity: 1 }],
-      mode: "subscription",
-      client_reference_id: context.userId,
-      subscription_data: { metadata: { userId: context.userId } },
-      allow_promotion_codes: true,
-      success_url: `${originFromRequest()}/subscribe?checkout=success`,
-      cancel_url: `${originFromRequest()}/subscribe`,
-    });
-
-    if (!session.url) throw new Error("Checkout session could not be created");
-    return { url: session.url };
-  });
-
-/** Server-side truth about the signed-in user's subscription. */
-export const checkStripeSubscription = createServerFn({ method: "GET" })
+/** Moves a member to another plan. */
+export const changeStripePlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const stripe = getStripe();
-    const email = await userEmail(context);
-
-    const customers = await stripe.customers.list({ email, limit: 1 });
-    const customer = customers.data[0];
-    if (!customer) {
-      await recordStripePlan(context.userId, null);
-      return { subscribed: false, amount: null, currentPeriodEnd: null, cancelAtPeriodEnd: false };
-    }
-
-    const subs = await stripe.subscriptions.list({
-      customer: customer.id,
-      status: "active",
-      limit: 1,
-    });
-    const sub = subs.data[0];
-    if (!sub) {
-      await recordStripePlan(context.userId, null);
-      return { subscribed: false, amount: null, currentPeriodEnd: null, cancelAtPeriodEnd: false };
-    }
-
-    const item = sub.items.data[0];
-    const rawEnd =
-      item?.current_period_end ??
-      (sub as unknown as { current_period_end?: number }).current_period_end ??
-      null;
-    const amount = item?.price?.unit_amount ? item.price.unit_amount / 100 : null;
-    const currentPeriodEnd = rawEnd ? new Date(rawEnd * 1000).toISOString() : null;
-    await recordStripePlan(context.userId, { amount: amount ?? 0, currentPeriodEnd });
-
-    return {
-      subscribed: true,
-      amount,
-      currentPeriodEnd,
-      cancelAtPeriodEnd: sub.cancel_at_period_end,
-    };
+  .inputValidator(planInput)
+  .handler(async ({ data, context }) => {
+    await changePlan(getStripe(), await memberFrom(context), data.amount);
+    return { ok: true };
   });
 
-/** Opens the Stripe Customer Portal so members can manage or cancel their plan. */
+/** Opens the Stripe Customer Portal so members can fix a card, see invoices or cancel. */
 export const createStripePortal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const stripe = getStripe();
-    const email = await userEmail(context);
-
-    const customers = await stripe.customers.list({ email, limit: 1 });
-    const customer = customers.data[0];
-    if (!customer) throw new Error("No billing profile yet — subscribe first");
-
+    const { customerId } = await findMember(stripe, await memberFrom(context));
+    if (!customerId) throw new Error("You have no billing yet. Pick a plan first.");
     const session = await stripe.billingPortal.sessions.create({
-      customer: customer.id,
-      return_url: `${originFromRequest()}/subscribe`,
+      customer: customerId,
+      return_url: `${originFromRequest()}/settings`,
     });
     return { url: session.url };
   });

@@ -18,6 +18,9 @@ import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/
 
 import { Textarea } from "@/components/ui/textarea";
 import { useDP, todayKey, uid } from "@/lib/dp-store";
+import { CoachingLocked, SampleRows } from "@/components/dp/coaching-locked";
+import { usePlanAccess } from "@/lib/coaching";
+import { NUTRITION_MIN } from "@/lib/plans";
 import type { Allergies } from "@/lib/allergies";
 import { DEFAULT_SUPPLEMENTS } from "@/lib/dp-demo";
 
@@ -133,7 +136,19 @@ function NutritionPage() {
   const [suppTime, setSuppTime] = React.useState("");
   const [suppNote, setSuppNote] = React.useState("");
 
-  if (!ready || !allowed) return <LoadingScreen />;
+  const access = usePlanAccess(NUTRITION_MIN);
+
+  if (!ready || !allowed || access.isLoading) return <LoadingScreen />;
+  if (access.data === false) {
+    return (
+      <AppShell>
+        <h1 className="dp-wide mb-6 text-3xl">Food</h1>
+        <CoachingLocked feature="Meals" from={NUTRITION_MIN}>
+          <SampleRows rows={["Breakfast", "Lunch", "Snack", "Dinner"]} />
+        </CoachingLocked>
+      </AppShell>
+    );
+  }
 
   const c = state.client;
   const macros = c.macros;

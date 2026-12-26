@@ -1,12 +1,11 @@
 /** Check-ins, notes and health answers shared between a client and their coach. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { useBilling } from "@/hooks/use-billing";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth-context";
 import { HEALTH_CONSENT_VERSION } from "@/lib/dp-types";
-import { COACHING_MIN, planCovers } from "@/lib/plans";
-import { checkStripeSubscription } from "@/lib/stripe.functions";
+import { COACHING_MIN } from "@/lib/plans";
 
 const PHOTO_BUCKET = "checkin-photos";
 const PHOTO_LINK_SECONDS = 3600;
@@ -18,25 +17,8 @@ export type NoteType = Database["public"]["Enums"]["log_note_type"];
 
 /** Whether the signed-in client's plan reaches `minimum` dollars a month. */
 export function usePlanAccess(minimum: number) {
-  const { user } = useAuth();
-  const syncWithStripe = useServerFn(checkStripeSubscription);
-  return useQuery({
-    queryKey: ["my", "plan", user?.id],
-    enabled: Boolean(user),
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      // Refreshes the saved plan, so an upgrade or renewal counts right away.
-      await syncWithStripe().catch(() => null);
-      const { data, error } = await supabase
-        .from("member_plans")
-        .select("monthly_amount, valid_until")
-        .eq("user_id", user!.id)
-        .maybeSingle();
-      if (error) throw error;
-      return data && { monthlyAmount: data.monthly_amount, validUntil: data.valid_until };
-    },
-    select: (plan) => planCovers(plan, minimum),
-  });
+  const { data, isLoading, isError } = useBilling();
+  return { data: data && data.access >= minimum, isLoading, isError };
 }
 
 export const useCoachingAccess = () => usePlanAccess(COACHING_MIN);

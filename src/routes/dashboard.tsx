@@ -23,7 +23,7 @@ import { isTrial, trialDaysLeft } from "@/lib/dp-access";
 import { todayKey, useDP } from "@/lib/dp-store";
 import { buildPlan } from "@/lib/dp-workouts";
 import { badgeById, dayKey } from "@/lib/gamification";
-import { BOOKING_MIN, COACHING_MIN } from "@/lib/plans";
+import { BOOKING_MIN, COACHING_MIN, NUTRITION_MIN } from "@/lib/plans";
 import { useUnreadMessages } from "@/lib/use-messaging";
 import { useStreak } from "@/lib/use-streak";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,7 @@ function ClientHome() {
   const navigate = useNavigate();
   const { stats, recordActivity, isRecording } = useStreak();
   const [badgesOpen, setBadgesOpen] = React.useState(false);
+  const food = usePlanAccess(NUTRITION_MIN).data;
   const coaching = usePlanAccess(COACHING_MIN).data;
   const booking = usePlanAccess(BOOKING_MIN).data;
   const checkIns = useCheckIns(user?.id);
@@ -85,6 +86,11 @@ function ClientHome() {
     checkIns.isSuccess &&
     (!lastCheckIn || now.getTime() - new Date(lastCheckIn.created_at).getTime() >= WEEK_MS);
   const nextBooking = bookings.data?.find((b) => isOpen(b) && new Date(b.ends_at) > now);
+  // What opens a locked button: a bigger plan, or the end of the free week.
+  const lockedUntil = (from: number) =>
+    isTrial(c.payment) && (c.payment?.amount ?? 0) >= from
+      ? "After your free week"
+      : `From $${from} a month`;
   const daysLeft = trialDaysLeft(c.payment);
 
   const markDone = async () => {
@@ -161,12 +167,15 @@ function ClientHome() {
             icon={Apple}
             name="Food"
             status={
-              left === null
-                ? "Your meals"
-                : left >= 0
-                  ? `${left.toLocaleString()} calories left`
-                  : `${(-left).toLocaleString()} calories over`
+              food === false
+                ? lockedUntil(NUTRITION_MIN)
+                : left === null
+                  ? "Your meals"
+                  : left >= 0
+                    ? `${left.toLocaleString()} calories left`
+                    : `${(-left).toLocaleString()} calories over`
             }
+            locked={food === false}
             link={{ to: "/nutrition" }}
           />
           <HomeTile
@@ -174,7 +183,7 @@ function ClientHome() {
             name="Chat"
             status={
               coaching === false
-                ? `From $${COACHING_MIN} a month`
+                ? lockedUntil(COACHING_MIN)
                 : unread
                   ? `${unread} new`
                   : "Your coach"
@@ -188,7 +197,7 @@ function ClientHome() {
             name="Check-in"
             status={
               coaching === false
-                ? `From $${COACHING_MIN} a month`
+                ? lockedUntil(COACHING_MIN)
                 : checkInDue
                   ? "Send it today"
                   : checkIns.isSuccess
@@ -206,7 +215,7 @@ function ClientHome() {
               nextBooking
                 ? `${formatDay(nextBooking.starts_at)}, ${formatTime(nextBooking.starts_at)}${nextBooking.status === "requested" ? " (waiting)" : ""}`
                 : booking === false
-                  ? `From $${BOOKING_MIN} a month`
+                  ? lockedUntil(BOOKING_MIN)
                   : "Train in person"
             }
             locked={booking === false && !nextBooking}

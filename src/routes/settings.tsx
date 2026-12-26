@@ -29,10 +29,15 @@ import { useDP } from "@/lib/dp-store";
 import { useTheme } from "@/lib/theme";
 import { enablePush } from "@/lib/push-client";
 import { isTrial, trialDaysLeft } from "@/lib/dp-access";
-import { useSubscription } from "@/hooks/use-subscription";
+import { useBilling } from "@/hooks/use-billing";
 import { createStripePortal } from "@/lib/stripe.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+
+const dateOf = (at: string | null | undefined) =>
+  at
+    ? new Date(at).toLocaleDateString([], { month: "long", day: "numeric" })
+    : "the end of the week";
 
 export const Route = createFileRoute("/settings")({
   staticData: { sitemap: false },
@@ -164,7 +169,7 @@ function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const portal = useServerFn(createStripePortal);
-  const { subscription } = useSubscription(state.user?.id);
+  const billing = useBilling().data;
 
   const [activeTab, setActiveTab] = React.useState<TabId>("preferences");
   const [prefs, setPrefs] = React.useState<LocalPrefs>(defaultPrefs);
@@ -638,10 +643,12 @@ function SettingsPage() {
                         <Check className="h-5 w-5" />
                         <div>
                           <p className="text-sm font-bold">
-                            Free trial · {trialDaysLeft(payment!)} days left
+                            Free week: {trialDaysLeft(payment!)} days left
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Full access until the trial ends. Subscribe to keep going.
+                            {billing?.ending
+                              ? "Cancelled. You will not be charged."
+                              : `Then $${payment!.amount} a month from ${dateOf(billing?.periodEnd)}. Cancel before then and you pay nothing.`}
                           </p>
                         </div>
                       </div>
@@ -653,9 +660,9 @@ function SettingsPage() {
                             Active membership{payment.amount ? ` · $${payment.amount}/month` : ""}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {subscription?.currentPeriodEnd
-                              ? `Renews ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}`
-                              : "Managed through Stripe."}
+                            {billing?.periodEnd
+                              ? `${billing.ending ? "Ends" : "Renews"} ${dateOf(billing.periodEnd)}`
+                              : "Set by your coach."}
                           </p>
                         </div>
                       </div>
@@ -674,7 +681,11 @@ function SettingsPage() {
                         <CreditCard className="mr-2 h-4 w-4" />
                         {openingPortal ? "Opening…" : "Manage billing & invoices"}
                       </Button>
-                      <Link to="/subscribe" className="dp-btn dp-btn-ghost">
+                      <Link
+                        to="/subscribe"
+                        search={{ change: true }}
+                        className="dp-btn dp-btn-ghost"
+                      >
                         Change plan
                       </Link>
                     </div>

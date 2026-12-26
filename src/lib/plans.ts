@@ -8,6 +8,12 @@ export const PLANS = [
 
 export const PLAN_AMOUNTS = PLANS.map((plan) => plan.amount);
 
+/** Meals and the food log. */
+export const NUTRITION_MIN = 30;
+
+/** The most a free week opens, whatever plan they picked. */
+export const TRIAL_MAX = NUTRITION_MIN;
+
 /**
  * The database enforces this same limit (see the has_coaching function in
  * supabase/migrations). Change both together.
@@ -19,14 +25,3 @@ export const BOOKING_MIN = 125;
 
 /** In-person sessions included each month. The database enforces it too. */
 export const SESSIONS_PER_MONTH = 20;
-
-export type MemberPlan = { monthlyAmount: number; validUntil: string | null };
-
-export function planCovers(
-  plan: MemberPlan | null | undefined,
-  minimum: number,
-  now = Date.now(),
-): boolean {
-  if (!plan || plan.monthlyAmount < minimum) return false;
-  return !plan.validUntil || new Date(plan.validUntil).getTime() > now;
-}
