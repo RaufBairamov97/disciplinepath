@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
+import { ClientsToPickUp } from "@/components/dp/coach-handover";
 import { CoachCalendar, CoachRequests, useRoster } from "@/components/dp/coach-sessions";
 import { HomeTile } from "@/components/dp/home-parts";
 import { useAuth } from "@/lib/auth-context";
@@ -113,6 +114,7 @@ function CoachHome() {
 
       <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-16">
         <div className="space-y-12">
+          <ClientsToPickUp userId={user?.id} />
           <CoachRequests userId={user?.id} />
           <section>
             <h2 className="dp-wide text-xl">Your people</h2>

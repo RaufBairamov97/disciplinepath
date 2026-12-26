@@ -163,7 +163,7 @@ function PrivacyPage() {
               Erase my data
             </Button>
           </section>
-          <DeleteAccount stillPays={stillPays} />
+          <DeleteAccount />
         </div>
 
         <section className="rounded-3xl bg-muted p-6">

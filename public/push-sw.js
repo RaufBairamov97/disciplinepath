@@ -10,6 +10,9 @@ const WORDS = {
     confirmed: "Your session is confirmed",
     declined: "Your coach can't make that time",
     cancelled: "A session was cancelled",
+    "needs-coach": "A client needs a coach",
+    "picked-up": "Another coach took over your client",
+    "new-coach": "You have a new coach",
     open: "Tap to open.",
     news: "Something new for you",
   },
@@ -23,6 +26,9 @@ const WORDS = {
     confirmed: "Ta séance est confirmée",
     declined: "Ton coach n'est pas libre à cette heure",
     cancelled: "Une séance est annulée",
+    "needs-coach": "Un client cherche un coach",
+    "picked-up": "Un autre coach a repris ton client",
+    "new-coach": "Tu as un nouveau coach",
     open: "Touche pour ouvrir.",
     news: "Du nouveau pour toi",
   },
@@ -36,6 +42,9 @@ const WORDS = {
     confirmed: "Tu sesión está confirmada",
     declined: "Tu entrenador no puede a esa hora",
     cancelled: "Se canceló una sesión",
+    "needs-coach": "Un cliente necesita entrenador",
+    "picked-up": "Otro entrenador tomó a tu cliente",
+    "new-coach": "Tienes un entrenador nuevo",
     open: "Toca para abrir.",
     news: "Algo nuevo para ti",
   },
@@ -51,6 +60,8 @@ function read(message) {
     };
   if (message.kind === "message")
     return { title: words[message.from], body: words.open, path: "/messages" };
+  if (message.kind === "client" && words[message.event])
+    return { title: words[message.event], body: words.open, path: "/dashboard" };
   if (message.kind === "booking" && words[message.status])
     return { title: words[message.status], body: words.open, path: "/bookings" };
   return { title: words.news, body: words.open, path: "/dashboard" };

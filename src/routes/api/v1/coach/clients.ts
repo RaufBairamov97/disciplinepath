@@ -44,7 +44,7 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
           plansRes,
           checkInsRes,
         ] = await Promise.all([
-          admin.from("client_coaches").select("client_id").eq("coach_id", user.id),
+          admin.from("client_coaches").select("client_id, open_since").eq("coach_id", user.id),
           scoped.rpc("has_role", { _user_id: user.id, _role: "admin" }),
           admin.from("user_roles").select("user_id, role").eq("role", "client"),
           admin.from("profiles").select("id, email, display_name, avatar_url, phone, created_at"),
@@ -75,6 +75,9 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
 
         // Coaches get their own clients. Admins get everyone.
         const own = new Set((pairsRes.data ?? []).map((pair) => pair.client_id));
+        const left = new Set(
+          (pairsRes.data ?? []).filter((pair) => pair.open_since).map((pair) => pair.client_id),
+        );
         const clientIds = new Set(
           (rolesRes.data ?? []).map((r) => r.user_id).filter((id) => adminRes.data || own.has(id)),
         );
@@ -132,6 +135,7 @@ export const Route = createFileRoute("/api/v1/coach/clients")({
               carbsG: fitness?.carbs_g ?? null,
               fatG: fitness?.fat_g ?? null,
               conversationId: conversationByClient.get(p.id) ?? null,
+              waitingForCoach: left.has(p.id),
               monthlyAmount: plan?.monthly_amount ?? 0,
               planSource: plan?.source ?? null,
               planValidUntil: plan?.valid_until ?? null,

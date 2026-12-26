@@ -11,6 +11,7 @@ import {
   ClientHealth,
   ClientSignedForm,
 } from "@/components/dp/coach-client-review";
+import { LeaveClient } from "@/components/dp/coach-handover";
 import { useRoster } from "@/components/dp/coach-sessions";
 import { Folder } from "@/components/dp/folder";
 import { EditDialog } from "@/components/dp/plan-parts";
@@ -52,6 +53,8 @@ export type CoachClient = {
   carbsG: number | null;
   fatG: number | null;
   conversationId: string | null;
+  /** Their coach left them for another coach to pick up. */
+  waitingForCoach: boolean;
   monthlyAmount: number;
   planSource: "stripe" | "coach" | "existing" | null;
   planValidUntil: string | null;
@@ -133,7 +136,9 @@ function ClientList({ clients }: { clients: CoachClient[] }) {
                 <span translate="no" className="block truncate text-lg font-bold">
                   {c.name}
                 </span>
-                <span className="block text-muted-foreground">{planName(c.monthlyAmount)}</span>
+                <span className="block text-muted-foreground">
+                  {c.waitingForCoach ? "Waiting for another coach" : planName(c.monthlyAmount)}
+                </span>
               </span>
               {waitingFor(c) > 0 && (
                 <span className="rounded-full bg-black px-3 py-1 text-sm font-semibold text-gold">
@@ -312,6 +317,7 @@ function ClientDetails({ client }: { client: CoachClient }) {
             : "Use this for people who pay you another way."}
         </p>
       </div>
+      <LeaveClient client={client} />
       <AlertDialog>
         <AlertDialogTrigger
           className="mt-3 min-h-12 w-full font-semibold text-muted-foreground hover:text-foreground"

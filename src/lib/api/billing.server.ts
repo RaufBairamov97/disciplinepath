@@ -174,3 +174,26 @@ export async function endAllPlans(stripe: Stripe, member: Member): Promise<void>
   }
   for (const customer of customers) await stripe.customers.update(customer.id, { metadata });
 }
+
+/**
+ * Stops the plan at the end of the time that is paid for. Null when there is no
+ * working plan to wait for. `stopped` is false when they had cancelled already.
+ */
+export async function endPlanLater(
+  stripe: Stripe,
+  member: Member,
+): Promise<{ until: string; stopped: boolean } | null> {
+  const { live } = await findMember(stripe, member);
+  if (!live) return null;
+  const { status, periodEnd, ending } = describe(live);
+  if (status === "problem" || !periodEnd) return null;
+  if (!ending) await stripe.subscriptions.update(live.id, { cancel_at_period_end: true });
+  return { until: periodEnd, stopped: !ending };
+}
+
+/** Takes back endPlanLater, if the plan is still running. */
+export async function keepPlan(stripe: Stripe, member: Member): Promise<void> {
+  const { live } = await findMember(stripe, member);
+  if (live?.cancel_at_period_end)
+    await stripe.subscriptions.update(live.id, { cancel_at_period_end: false });
+}

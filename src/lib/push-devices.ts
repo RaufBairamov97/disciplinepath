@@ -40,4 +40,5 @@ export function readDevice(token: string): Device | null {
 export type PushMessage =
   | { kind: "train"; workout: string; minutes: number; streak: number }
   | { kind: "message"; from: "coach" | "client" }
+  | { kind: "client"; event: "needs-coach" | "picked-up" | "new-coach" }
   | { kind: "booking"; status: "requested" | "confirmed" | "declined" | "cancelled" };

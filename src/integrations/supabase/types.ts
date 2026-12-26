@@ -8,6 +8,27 @@ export type Database = {
   };
   public: {
     Tables: {
+      account_deletions: {
+        Row: {
+          created_at: string;
+          delete_after: string;
+          ended_plan: boolean;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          delete_after: string;
+          ended_plan: boolean;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          delete_after?: string;
+          ended_plan?: boolean;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       assessments: {
         Row: {
           activity_level: string;
@@ -120,35 +141,50 @@ export type Database = {
         Relationships: [];
       };
       client_coaches: {
-        Row: { client_id: string; coach_id: string; created_at: string }
-        Insert: { client_id: string; coach_id: string; created_at?: string }
-        Update: { client_id?: string; coach_id?: string; created_at?: string }
-        Relationships: []
-      }
+        Row: {
+          client_id: string;
+          coach_id: string;
+          created_at: string;
+          open_since: string | null;
+        };
+        Insert: {
+          client_id: string;
+          coach_id: string;
+          created_at?: string;
+          open_since?: string | null;
+        };
+        Update: {
+          client_id?: string;
+          coach_id?: string;
+          created_at?: string;
+          open_since?: string | null;
+        };
+        Relationships: [];
+      };
       coach_hours: {
         Row: {
-          coach_id: string
-          created_at: string
-          days: number[]
-          times: string[]
-          updated_at: string
-        }
+          coach_id: string;
+          created_at: string;
+          days: number[];
+          times: string[];
+          updated_at: string;
+        };
         Insert: {
-          coach_id: string
-          created_at?: string
-          days: number[]
-          times: string[]
-          updated_at?: string
-        }
+          coach_id: string;
+          created_at?: string;
+          days: number[];
+          times: string[];
+          updated_at?: string;
+        };
         Update: {
-          coach_id?: string
-          created_at?: string
-          days?: number[]
-          times?: string[]
-          updated_at?: string
-        }
-        Relationships: []
-      }
+          coach_id?: string;
+          created_at?: string;
+          days?: number[];
+          times?: string[];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       client_daily_progress: {
         Row: {
           checkin_rating: number | null;
@@ -509,34 +545,34 @@ export type Database = {
       };
       signed_waivers: {
         Row: {
-          email: string
-          full_name: string
-          id: string
-          signature: string
-          signed_at: string
-          user_id: string | null
-          version: string
-        }
+          email: string;
+          full_name: string;
+          id: string;
+          signature: string;
+          signed_at: string;
+          user_id: string | null;
+          version: string;
+        };
         Insert: {
-          email?: string
-          full_name: string
-          id?: string
-          signature: string
-          signed_at?: string
-          user_id?: string | null
-          version: string
-        }
+          email?: string;
+          full_name: string;
+          id?: string;
+          signature: string;
+          signed_at?: string;
+          user_id?: string | null;
+          version: string;
+        };
         Update: {
-          email?: string
-          full_name?: string
-          id?: string
-          signature?: string
-          signed_at?: string
-          user_id?: string | null
-          version?: string
-        }
-        Relationships: []
-      }
+          email?: string;
+          full_name?: string;
+          id?: string;
+          signature?: string;
+          signed_at?: string;
+          user_id?: string | null;
+          version?: string;
+        };
+        Relationships: [];
+      };
       session_bookings: {
         Row: {
           client_id: string;
@@ -735,7 +771,8 @@ export type Database = {
         Args: { check_env?: string; user_uuid: string };
         Returns: boolean;
       };
-      is_my_client: { Args: { _client_id: string }; Returns: boolean }
+      pick_up_client: { Args: { _client_id: string }; Returns: string | null };
+      is_my_client: { Args: { _client_id: string }; Returns: boolean };
       full_sessions: { Args: Record<PropertyKey, never>; Returns: string[] };
       has_booking: { Args: Record<PropertyKey, never>; Returns: boolean };
       has_coaching: { Args: Record<PropertyKey, never>; Returns: boolean };

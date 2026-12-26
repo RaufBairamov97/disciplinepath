@@ -37,6 +37,7 @@ import { Route as WorkoutRouteImport } from './routes/workout'
 import { Route as WorkoutsRouteImport } from './routes/workouts'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicCronDailyRemindersRouteImport } from './routes/api/public/cron/daily-reminders'
+import { Route as ApiPublicCronDueDeletionsRouteImport } from './routes/api/public/cron/due-deletions'
 import { Route as ApiV1AuthLoginRouteImport } from './routes/api/v1/auth/login'
 import { Route as ApiV1AuthLogoutRouteImport } from './routes/api/v1/auth/logout'
 import { Route as ApiV1AuthRefreshRouteImport } from './routes/api/v1/auth/refresh'
@@ -44,6 +45,7 @@ import { Route as ApiV1AuthRegisterRouteImport } from './routes/api/v1/auth/regi
 import { Route as ApiV1BookingsNotifyRouteImport } from './routes/api/v1/bookings/notify'
 import { Route as ApiV1CoachClientsRouteImport } from './routes/api/v1/coach/clients'
 import { Route as ApiV1CoachNotesRouteImport } from './routes/api/v1/coach/notes'
+import { Route as ApiV1CoachOpenClientsRouteImport } from './routes/api/v1/coach/open-clients'
 import { Route as ApiV1ContentDailyQuoteRouteImport } from './routes/api/v1/content/daily-quote'
 import { Route as ApiV1ExercisesSubstitutesRouteImport } from './routes/api/v1/exercises/substitutes'
 import { Route as ApiV1MessagesConversationIdRouteImport } from './routes/api/v1/messages/$conversationId'
@@ -196,6 +198,12 @@ const ApiPublicCronDailyRemindersRoute =
     path: '/api/public/cron/daily-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronDueDeletionsRoute =
+  ApiPublicCronDueDeletionsRouteImport.update({
+    id: '/api/public/cron/due-deletions',
+    path: '/api/public/cron/due-deletions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1AuthLoginRoute = ApiV1AuthLoginRouteImport.update({
   id: '/api/v1/auth/login',
   path: '/api/v1/auth/login',
@@ -229,6 +237,11 @@ const ApiV1CoachClientsRoute = ApiV1CoachClientsRouteImport.update({
 const ApiV1CoachNotesRoute = ApiV1CoachNotesRouteImport.update({
   id: '/api/v1/coach/notes',
   path: '/api/v1/coach/notes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1CoachOpenClientsRoute = ApiV1CoachOpenClientsRouteImport.update({
+  id: '/api/v1/coach/open-clients',
+  path: '/api/v1/coach/open-clients',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1ContentDailyQuoteRoute = ApiV1ContentDailyQuoteRouteImport.update({
@@ -315,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/workouts': typeof WorkoutsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/cron/daily-reminders': typeof ApiPublicCronDailyRemindersRoute
+  '/api/public/cron/due-deletions': typeof ApiPublicCronDueDeletionsRoute
   '/api/v1/auth/login': typeof ApiV1AuthLoginRoute
   '/api/v1/auth/logout': typeof ApiV1AuthLogoutRoute
   '/api/v1/auth/refresh': typeof ApiV1AuthRefreshRoute
@@ -322,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/bookings/notify': typeof ApiV1BookingsNotifyRoute
   '/api/v1/coach/clients': typeof ApiV1CoachClientsRoute
   '/api/v1/coach/notes': typeof ApiV1CoachNotesRoute
+  '/api/v1/coach/open-clients': typeof ApiV1CoachOpenClientsRoute
   '/api/v1/content/daily-quote': typeof ApiV1ContentDailyQuoteRoute
   '/api/v1/exercises/substitutes': typeof ApiV1ExercisesSubstitutesRoute
   '/api/v1/messages/$conversationId': typeof ApiV1MessagesConversationIdRoute
@@ -362,6 +377,7 @@ export interface FileRoutesByTo {
   '/workouts': typeof WorkoutsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/cron/daily-reminders': typeof ApiPublicCronDailyRemindersRoute
+  '/api/public/cron/due-deletions': typeof ApiPublicCronDueDeletionsRoute
   '/api/v1/auth/login': typeof ApiV1AuthLoginRoute
   '/api/v1/auth/logout': typeof ApiV1AuthLogoutRoute
   '/api/v1/auth/refresh': typeof ApiV1AuthRefreshRoute
@@ -369,6 +385,7 @@ export interface FileRoutesByTo {
   '/api/v1/bookings/notify': typeof ApiV1BookingsNotifyRoute
   '/api/v1/coach/clients': typeof ApiV1CoachClientsRoute
   '/api/v1/coach/notes': typeof ApiV1CoachNotesRoute
+  '/api/v1/coach/open-clients': typeof ApiV1CoachOpenClientsRoute
   '/api/v1/content/daily-quote': typeof ApiV1ContentDailyQuoteRoute
   '/api/v1/exercises/substitutes': typeof ApiV1ExercisesSubstitutesRoute
   '/api/v1/messages/$conversationId': typeof ApiV1MessagesConversationIdRoute
@@ -410,6 +427,7 @@ export interface FileRoutesById {
   '/workouts': typeof WorkoutsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/cron/daily-reminders': typeof ApiPublicCronDailyRemindersRoute
+  '/api/public/cron/due-deletions': typeof ApiPublicCronDueDeletionsRoute
   '/api/v1/auth/login': typeof ApiV1AuthLoginRoute
   '/api/v1/auth/logout': typeof ApiV1AuthLogoutRoute
   '/api/v1/auth/refresh': typeof ApiV1AuthRefreshRoute
@@ -417,6 +435,7 @@ export interface FileRoutesById {
   '/api/v1/bookings/notify': typeof ApiV1BookingsNotifyRoute
   '/api/v1/coach/clients': typeof ApiV1CoachClientsRoute
   '/api/v1/coach/notes': typeof ApiV1CoachNotesRoute
+  '/api/v1/coach/open-clients': typeof ApiV1CoachOpenClientsRoute
   '/api/v1/content/daily-quote': typeof ApiV1ContentDailyQuoteRoute
   '/api/v1/exercises/substitutes': typeof ApiV1ExercisesSubstitutesRoute
   '/api/v1/messages/$conversationId': typeof ApiV1MessagesConversationIdRoute
@@ -459,6 +478,7 @@ export interface FileRouteTypes {
     | '/workouts'
     | '/api/public/health'
     | '/api/public/cron/daily-reminders'
+    | '/api/public/cron/due-deletions'
     | '/api/v1/auth/login'
     | '/api/v1/auth/logout'
     | '/api/v1/auth/refresh'
@@ -466,6 +486,7 @@ export interface FileRouteTypes {
     | '/api/v1/bookings/notify'
     | '/api/v1/coach/clients'
     | '/api/v1/coach/notes'
+    | '/api/v1/coach/open-clients'
     | '/api/v1/content/daily-quote'
     | '/api/v1/exercises/substitutes'
     | '/api/v1/messages/$conversationId'
@@ -506,6 +527,7 @@ export interface FileRouteTypes {
     | '/workouts'
     | '/api/public/health'
     | '/api/public/cron/daily-reminders'
+    | '/api/public/cron/due-deletions'
     | '/api/v1/auth/login'
     | '/api/v1/auth/logout'
     | '/api/v1/auth/refresh'
@@ -513,6 +535,7 @@ export interface FileRouteTypes {
     | '/api/v1/bookings/notify'
     | '/api/v1/coach/clients'
     | '/api/v1/coach/notes'
+    | '/api/v1/coach/open-clients'
     | '/api/v1/content/daily-quote'
     | '/api/v1/exercises/substitutes'
     | '/api/v1/messages/$conversationId'
@@ -553,6 +576,7 @@ export interface FileRouteTypes {
     | '/workouts'
     | '/api/public/health'
     | '/api/public/cron/daily-reminders'
+    | '/api/public/cron/due-deletions'
     | '/api/v1/auth/login'
     | '/api/v1/auth/logout'
     | '/api/v1/auth/refresh'
@@ -560,6 +584,7 @@ export interface FileRouteTypes {
     | '/api/v1/bookings/notify'
     | '/api/v1/coach/clients'
     | '/api/v1/coach/notes'
+    | '/api/v1/coach/open-clients'
     | '/api/v1/content/daily-quote'
     | '/api/v1/exercises/substitutes'
     | '/api/v1/messages/$conversationId'
@@ -601,6 +626,7 @@ export interface RootRouteChildren {
   WorkoutsRoute: typeof WorkoutsRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicCronDailyRemindersRoute: typeof ApiPublicCronDailyRemindersRoute
+  ApiPublicCronDueDeletionsRoute: typeof ApiPublicCronDueDeletionsRoute
   ApiV1AuthLoginRoute: typeof ApiV1AuthLoginRoute
   ApiV1AuthLogoutRoute: typeof ApiV1AuthLogoutRoute
   ApiV1AuthRefreshRoute: typeof ApiV1AuthRefreshRoute
@@ -608,6 +634,7 @@ export interface RootRouteChildren {
   ApiV1BookingsNotifyRoute: typeof ApiV1BookingsNotifyRoute
   ApiV1CoachClientsRoute: typeof ApiV1CoachClientsRoute
   ApiV1CoachNotesRoute: typeof ApiV1CoachNotesRoute
+  ApiV1CoachOpenClientsRoute: typeof ApiV1CoachOpenClientsRoute
   ApiV1ContentDailyQuoteRoute: typeof ApiV1ContentDailyQuoteRoute
   ApiV1ExercisesSubstitutesRoute: typeof ApiV1ExercisesSubstitutesRoute
   ApiV1MessagesConversationIdRoute: typeof ApiV1MessagesConversationIdRoute
@@ -818,6 +845,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronDailyRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/due-deletions': {
+      id: '/api/public/cron/due-deletions'
+      path: '/api/public/cron/due-deletions'
+      fullPath: '/api/public/cron/due-deletions'
+      preLoaderRoute: typeof ApiPublicCronDueDeletionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/auth/login': {
       id: '/api/v1/auth/login'
       path: '/api/v1/auth/login'
@@ -865,6 +899,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/coach/notes'
       fullPath: '/api/v1/coach/notes'
       preLoaderRoute: typeof ApiV1CoachNotesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/coach/open-clients': {
+      id: '/api/v1/coach/open-clients'
+      path: '/api/v1/coach/open-clients'
+      fullPath: '/api/v1/coach/open-clients'
+      preLoaderRoute: typeof ApiV1CoachOpenClientsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/content/daily-quote': {
@@ -969,6 +1010,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkoutsRoute: WorkoutsRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicCronDailyRemindersRoute: ApiPublicCronDailyRemindersRoute,
+  ApiPublicCronDueDeletionsRoute: ApiPublicCronDueDeletionsRoute,
   ApiV1AuthLoginRoute: ApiV1AuthLoginRoute,
   ApiV1AuthLogoutRoute: ApiV1AuthLogoutRoute,
   ApiV1AuthRefreshRoute: ApiV1AuthRefreshRoute,
@@ -976,6 +1018,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1BookingsNotifyRoute: ApiV1BookingsNotifyRoute,
   ApiV1CoachClientsRoute: ApiV1CoachClientsRoute,
   ApiV1CoachNotesRoute: ApiV1CoachNotesRoute,
+  ApiV1CoachOpenClientsRoute: ApiV1CoachOpenClientsRoute,
   ApiV1ContentDailyQuoteRoute: ApiV1ContentDailyQuoteRoute,
   ApiV1ExercisesSubstitutesRoute: ApiV1ExercisesSubstitutesRoute,
   ApiV1MessagesConversationIdRoute: ApiV1MessagesConversationIdRoute,

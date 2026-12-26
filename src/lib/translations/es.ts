@@ -13,6 +13,7 @@ export const words: Record<string, string> = {
   ", {0} {1} in a row": ", {0} {1} seguidos",
   ". Open it on this device, then log in.": ". Ábrelo en este dispositivo y luego entra.",
   "0 to 4": "De 0 a 4",
+  "1 client is still with you": "1 cliente sigue contigo",
   "1 clove": "1 diente",
   "1 date": "1 fecha",
   "1 day": "1 día",
@@ -118,6 +119,7 @@ export const words: Record<string, string> = {
   Advanced: "Avanzado",
   "After that": "Después",
   "After your free week": "Después de tu semana gratis",
+  "After {0}": "Después del {0}",
   Age: "Edad",
   "All answered": "Todo respondido",
   "All done": "Todo listo",
@@ -132,6 +134,9 @@ export const words: Record<string, string> = {
   "Also eaten today": "También comido hoy",
   "Amount {0}": "Cantidad {0}",
   Ankle: "Tobillo",
+  "Another coach": "Otro entrenador",
+  "Another coach has to pick up your clients first, so they can finish what they paid for.":
+    "Primero otro entrenador debe tomar a tus clientes, para que terminen lo que pagaron.",
   "Answer a few questions first": "Responde primero unas preguntas",
   Answered: "Respondido",
   "Answers to your bookings": "Respuestas a tus reservas",
@@ -363,9 +368,10 @@ export const words: Record<string, string> = {
   "Dead bug": "Bicho muerto",
   "Deficit deadlift": "Peso muerto en déficit",
   "Delete forever": "Eliminar para siempre",
+  "Delete it now": "Eliminarla ahora",
+  "Delete it then": "Eliminarla entonces",
   "Delete my account": "Eliminar mi cuenta",
   "Delete my changes": "Borrar mis cambios",
-  "Deleting…": "Eliminando…",
   "Depth jump to box": "Salto desde cajón a cajón",
   "Details and price": "Detalles y precio",
   "Dice it into the rice.": "Córtalo en dados sobre el arroz.",
@@ -451,6 +457,8 @@ export const words: Record<string, string> = {
     "Rellena con pescado desmenuzado, lechuga, aguacate, salsa y lima.",
   "Fill with turkey, avocado, leaves and salsa, then roll.":
     "Rellena con pavo, aguacate, lechuga y salsa, y enrolla.",
+  "Finish the time you paid for. Your card is not charged again.":
+    "Termina el tiempo que pagaste. No se vuelve a cobrar a tu tarjeta.",
   "Firm tofu": "Tofu firme",
   First: "Primero",
   "First 10 Workouts Completed": "Primeros 10 entrenos",
@@ -582,6 +590,8 @@ export const words: Record<string, string> = {
     "Si hace falta confirmar, revisa tu bandeja de entrada.",
   "If that email has an account, a reset link is on its way. Check your inbox.":
     "Si ese correo tiene cuenta, va en camino un enlace. Revisa tu bandeja de entrada.",
+  "If you keep it, your plan goes on and your card is charged on {0}.":
+    "Si la mantienes, tu plan sigue y se cobra a tu tarjeta el {0}.",
   "In-person sessions": "Sesiones en persona",
   Inches: "Pulgadas",
   "Incline curl": "Curl inclinado",
@@ -611,6 +621,8 @@ export const words: Record<string, string> = {
     "Mantén los codos un poco doblados. Junta las manos.",
   "Keep a steady rhythm.": "Mantén un ritmo constante.",
   "Keep mine": "Mantener los míos",
+  "Keep my account": "Mantener mi cuenta",
+  "Keep my clients": "Mantener a mis clientes",
   "Keep progress photos under 4MB.": "Las fotos deben pesar menos de 4 MB.",
   "Keep them": "Mantener",
   "Keep your body in one straight line.": "Mantén el cuerpo en línea recta.",
@@ -641,7 +653,9 @@ export const words: Record<string, string> = {
   "Lean in. Push the floor away with each step.":
     "Inclínate hacia delante. Empuja el suelo en cada paso.",
   "Lean turkey mince": "Carne magra de pavo picada",
+  "Leave for another coach": "Dejar a otro entrenador",
   "Leave in the fridge overnight.": "Déjalo en la nevera toda la noche.",
+  "Leave my clients for another coach": "Dejar a mis clientes a otro entrenador",
   "Leave the workout": "Salir del entreno",
   "Left out: {0}": "Fuera: {0}",
   "Leg curl": "Curl femoral",
@@ -894,6 +908,8 @@ export const words: Record<string, string> = {
   "Pick another meal": "Elegir otra comida",
   "Pick one from the list, or type your own.": "Elige uno de la lista o escribe el tuyo.",
   "Pick one to open the app.": "Elige uno para abrir la app.",
+  "Pick up": "Tomar",
+  "Pick up {0}": "Tomar a {0}",
   "Pick your breakfast": "Elige tu desayuno",
   "Pick your dinner": "Elige tu cena",
   "Pick your lunch": "Elige tu almuerzo",
@@ -1007,6 +1023,7 @@ export const words: Record<string, string> = {
   "Save {0} only": "Guardar solo: {_0}",
   "Saved for every week.": "Guardado para todas las semanas.",
   "Saved for {0}.": "Guardado: {_0}.",
+  "Saved. You can still change your mind.": "Guardado. Todavía puedes cambiar de idea.",
   "Saving…": "Guardando…",
   "Say hi.": "Saluda.",
   Search: "Buscar",
@@ -1187,6 +1204,8 @@ export const words: Record<string, string> = {
   Terms: "Términos",
   "Terms of Service": "Términos del servicio",
   "That did not save. Please try again.": "No se guardó. Inténtalo otra vez.",
+  "That did not work. Another coach may have them already.":
+    "No funcionó. Quizá otro entrenador ya lo tomó.",
   "That did not work. Please try again.": "No funcionó. Inténtalo otra vez.",
   "That file was rejected for safety reasons.": "Ese archivo se rechazó por seguridad.",
   "That page could not open.": "Esa página no se pudo abrir.",
@@ -1222,12 +1241,15 @@ export const words: Record<string, string> = {
   "They have no coaching plan, or did not agree to share their answers. Ask them before you plan any training.":
     "No tiene un plan con entrenador o no aceptó compartir sus respuestas. Pregúntale antes de planear un entreno.",
   "They have not sent one yet.": "Todavía no ha enviado ninguna.",
+  "They need a coach": "Necesitan entrenador",
   "They need an account first. Use the email they log in with.":
     "Primero necesita una cuenta. Usa el correo con el que entra.",
   "They pay by card. Changing this does not change what they are charged.":
     "Paga con tarjeta. Cambiar esto no cambia lo que se le cobra.",
   "They see these on their home page": "Las ve en su página de inicio",
   "They signed an older text, version": "Firmó un texto anterior, versión",
+  "They stay with you until another coach picks them up. The new coach sees their plan and health answers, not your chat.":
+    "Se queda contigo hasta que otro entrenador lo tome. El nuevo entrenador ve su plan y sus respuestas de salud, no tu chat.",
   "This account doesn't have coach access. Use the normal login instead.":
     "Esta cuenta no tiene acceso de entrenador. Usa la entrada normal.",
   "This browser blocks them. Allow notifications for this site in its settings, then come back.":
@@ -1319,6 +1341,8 @@ export const words: Record<string, string> = {
   "Type my signature": "Escribir mi firma",
   "Under 1L": "Menos de 1 L",
   "Unsupported file": "Archivo no compatible",
+  "Until then everything works, and your card is not charged again.":
+    "Hasta entonces todo funciona y no se vuelve a cobrar a tu tarjeta.",
   Upper: "Tren superior",
   "Upper — Hypertrophy": "Tren superior — Músculo",
   "Upper — Hypertrophy volume": "Tren superior — Volumen",
@@ -1340,6 +1364,9 @@ export const words: Record<string, string> = {
   "Vitamin D3 + K2": "Vitamina D3 + K2",
   "Wait 5 minutes. It can be slow.": "Espera 5 minutos. Puede tardar.",
   Waiting: "En espera",
+  "Waiting for another coach": "Esperando a otro entrenador",
+  "Waiting for another coach to pick up your clients. Then you can delete your account.":
+    "Esperando a que otro entrenador tome a tus clientes. Después puedes eliminar tu cuenta.",
   Waiver: "Exención",
   "Waiver {0} signed by {1}": "Exención {0} firmada por {1}",
   "Walk fast. You should still be able to talk.": "Camina rápido. Todavía deberías poder hablar.",
@@ -1433,6 +1460,7 @@ export const words: Record<string, string> = {
   "You already asked for that time.": "Ya pediste esa hora.",
   "You already have another session at that time.": "Ya tienes otra sesión a esa hora.",
   "You answered this.": "Ya respondiste.",
+  "You can change your mind until then.": "Puedes cambiar de idea hasta entonces.",
   "You can change {0}'s plan from ${1} a month. Until then, the app makes it.":
     "Puedes cambiar el plan de {0} desde ${1} al mes. Hasta entonces, lo hace la app.",
   "You do not need more hype. You need one more honest rep.":
@@ -1443,6 +1471,7 @@ export const words: Record<string, string> = {
     "No los necesitas para progresar. Pregunta a tu médico antes de empezar con uno.",
   "You eat": "Comes",
   "You have no billing yet. Pick a plan first.": "Todavía no tienes pagos. Elige primero un plan.",
+  "You have no clients, so you can leave.": "No tienes clientes, así que puedes irte.",
   "You have no password here. Use the same button again.":
     "Aquí no tienes contraseña. Usa el mismo botón.",
   "You have used all your sessions for that month.": "Ya usaste todas tus sesiones de ese mes.",
@@ -1460,10 +1489,14 @@ export const words: Record<string, string> = {
   "You: My knee was sore after the lunges.": "Tú: me dolió la rodilla después de las zancadas.",
   "You: {0}": "Tú: {0}",
   "Your account": "Tu cuenta",
+  "Your account is deleted after {0}": "Tu cuenta se elimina después del {0}",
+  "Your account stays.": "Tu cuenta se queda.",
   "Your account was deleted.": "Tu cuenta se eliminó.",
   "Your account was not deleted. Please try again.": "Tu cuenta no se eliminó. Inténtalo otra vez.",
   "Your account, health answers, progress, check-ins, check-in photos, notes, bookings and messages are stored in DP's database. If your plan includes coaching, your DP coach can read them, and your health answers once you have agreed to share them. Your signed form is saved too, and it is kept as proof even if you erase your data or delete your account. Your food log and supplement ticks stay in this browser, so clearing site data removes those.":
     "Tu cuenta, tus respuestas de salud, tu progreso, tus revisiones, sus fotos, tus notas, reservas y mensajes están en la base de datos de DP. Si tu plan incluye entrenador, tu entrenador de DP puede leerlos, y también tus respuestas de salud cuando aceptes compartirlas. Tu formulario firmado también se guarda, como prueba, aunque borres tus datos o elimines tu cuenta. Tu registro de comida y tus suplementos se quedan en este navegador: si borras los datos del sitio, desaparecen.",
+  "Your account, your hours and your chats with clients are deleted.":
+    "Se borran tu cuenta, tus horarios y tus chats con clientes.",
   "Your address": "Tu dirección",
   "Your answer": "Tu respuesta",
   "Your answer (optional)": "Tu respuesta (opcional)",
@@ -1584,6 +1617,7 @@ export const words: Record<string, string> = {
   "{#0} bananas": "{0} plátanos",
   "{#0} cal": "{0} cal",
   "{#0} calories": "{0} calorías",
+  "{#0} clients are still with you": "{0} clientes siguen contigo",
   "{#0} clove": "{0} dientes",
   "{#0} cubes": "{0} cubos",
   "{#0} cup": "{0} taza",
@@ -1629,6 +1663,7 @@ export const words: Record<string, string> = {
     "{0} tiene alergia a: {1}. La app no conoce todos los alimentos, así que compruébalo tú también.",
   "{0} is in": "{0} viene",
   "{0} is off your list.": "{0} ya no está en tu lista.",
+  "{0} is your client now.": "{0} ya es tu cliente.",
   "{0} lb": "{0} lb",
   "{0} new": "{0} nuevos",
   "{0} of the last 7 days active": "{0} de los últimos 7 días activos",

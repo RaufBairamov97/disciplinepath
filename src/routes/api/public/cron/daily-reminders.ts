@@ -1,7 +1,7 @@
 /**
  * POST /api/public/cron/daily-reminders
  *
- * Runs once a day (netlify/functions/daily-reminders.mts). Reminds people of
+ * Runs once a day (netlify/functions/daily-jobs.mts). Reminds people of
  * today's workout: only on a training day, only when it is not done yet, and
  * only while they still open the app. Rest days stay quiet.
  *
