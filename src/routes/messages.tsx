@@ -117,7 +117,9 @@ function CoachChatList() {
                   search={{ client: c.id }}
                   className="flex min-h-18 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-foreground"
                 >
-                  <span className="min-w-0 flex-1 truncate text-lg font-bold">{c.name}</span>
+                  <span translate="no" className="min-w-0 flex-1 truncate text-lg font-bold">
+                    {c.name}
+                  </span>
                   {count > 0 && (
                     <span className="rounded-full bg-black px-3 py-1 text-sm font-semibold text-gold">
                       {count} new

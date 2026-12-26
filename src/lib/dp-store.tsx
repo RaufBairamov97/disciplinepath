@@ -30,6 +30,7 @@ import {
   saveAssessment,
   writeGuestAssessment,
 } from "./dp-assessments";
+import { turnOffPush } from "./push-client";
 import { clampNumber, sanitizeImageList, sanitizeLine, sanitizeText } from "./dp-validation";
 
 const KEY = "dp_state_v1";
@@ -87,6 +88,13 @@ export function recordChecksum(input: string) {
 export { computeMacros };
 
 /** Audit entries are append-only: this helper is the only writer and never mutates history. */
+/** The next person on this phone must not get this person's notifications. */
+async function leave() {
+  const slow = new Promise((done) => setTimeout(done, 2000));
+  await Promise.race([turnOffPush().catch(() => undefined), slow]);
+  await supabase.auth.signOut();
+}
+
 function appendAudit(c: ClientState, type: AuditEvent["type"], detail: string): ClientState {
   const entry: AuditEvent = {
     id: uid(),
@@ -318,7 +326,7 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
           };
         }),
       signOut: () => {
-        void supabase.auth.signOut();
+        void leave();
         setState((s) => ({ ...s, user: null }));
       },
       loadDemo: (role) =>
@@ -513,7 +521,7 @@ export function DPProvider({ children }: { children: React.ReactNode }) {
       },
       eraseAllData: () => {
         if (remoteUserId) void deleteAssessment(remoteUserId);
-        void supabase.auth.signOut();
+        void leave();
         try {
           window.localStorage.removeItem(KEY);
         } catch {

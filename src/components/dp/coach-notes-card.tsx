@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useMyNotes, useSendNote, type NoteTag, type NoteType } from "@/lib/coaching";
+import { dateLocale } from "@/lib/i18n";
 
 const TOPICS: { id: string; label: string; type: NoteType; tag: NoteTag }[] = [
   { id: "injury", label: "Injury", type: "workout", tag: "injury" },
@@ -94,13 +95,15 @@ export function CoachNotesCard({ userId }: { userId: string }) {
             <li key={n.id} className="border border-border bg-surface p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">
-                  {new Date(n.created_at).toLocaleDateString()}
+                  {new Date(n.created_at).toLocaleDateString(dateLocale())}
                 </span>
                 <Badge variant={n.coach_notes.length > 0 ? "secondary" : "outline"}>
                   {n.coach_notes.length > 0 ? "Answered" : "Waiting"}
                 </Badge>
               </div>
-              <p className="mt-2 whitespace-pre-line text-sm">{n.content}</p>
+              <p translate="no" className="mt-2 whitespace-pre-line text-sm">
+                {n.content}
+              </p>
               {[...n.coach_notes]
                 .sort((a, b) => a.created_at.localeCompare(b.created_at))
                 .map((reply) => (
@@ -109,7 +112,7 @@ export function CoachNotesCard({ userId }: { userId: string }) {
                     className="mt-3 whitespace-pre-line border-l-2 border-foreground pl-3 text-sm"
                   >
                     <span className="dp-kicker block">Coach</span>
-                    {reply.content}
+                    <span translate="no">{reply.content}</span>
                   </p>
                 ))}
             </li>

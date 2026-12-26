@@ -79,7 +79,7 @@ function PlanPage() {
           </p>
         ) : (
           <>
-            <h1 className="dp-wide mt-2 text-3xl">{name}&apos;s plan</h1>
+            <h1 className="dp-wide mt-2 text-3xl">{`${name}'s plan`}</h1>
             <CareNote onboarding={answers.data} />
             <div className="mb-6 mt-5 grid grid-cols-2 gap-2">
               {(["workouts", "meals"] as const).map((tab) => (

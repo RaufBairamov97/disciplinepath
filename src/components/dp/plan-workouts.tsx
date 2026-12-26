@@ -20,6 +20,7 @@ import { estimateMinutes } from "@/lib/dp-workouts";
 import { EXERCISE_NAMES, showExercises } from "@/lib/exercise-guide";
 import { DAY_NAMES, DAYS } from "@/lib/training-week";
 import { useSaveClientPlan } from "@/lib/use-coach-plan";
+import { dateLocale } from "@/lib/i18n";
 
 const WEEKS = [0, 1, 2, 3];
 
@@ -27,7 +28,7 @@ function weekName(weeksAhead: number) {
   if (weeksAhead === 0) return "This week";
   if (weeksAhead === 1) return "Next week";
   const [year, month, day] = weekStart(weeksAhead).split("-").map(Number);
-  return new Date(year!, month! - 1, day).toLocaleDateString([], {
+  return new Date(year!, month! - 1, day).toLocaleDateString(dateLocale(), {
     month: "short",
     day: "numeric",
   });

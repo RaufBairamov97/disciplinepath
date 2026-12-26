@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { dateLocale } from "@/lib/i18n";
 
 /** On the client's home: the note and dates their coach set. */
 export function CoachAssignedCard() {
@@ -32,7 +33,9 @@ export function CoachAssignedCard() {
     <section className="rounded-3xl bg-muted p-5">
       <h2 className="text-lg font-bold">From your coach</h2>
       {plan?.coach_notes && (
-        <p className="mt-1 whitespace-pre-line break-words">{plan.coach_notes}</p>
+        <p translate="no" className="mt-1 whitespace-pre-line break-words">
+          {plan.coach_notes}
+        </p>
       )}
       {q.data.schedule.length > 0 && (
         <ul className="mt-3 space-y-2">
@@ -40,7 +43,7 @@ export function CoachAssignedCard() {
             <li key={s.id}>
               <span className="block font-semibold">{s.title}</span>
               <span className="block text-muted-foreground">
-                {new Date(s.starts_at).toLocaleString([], {
+                {new Date(s.starts_at).toLocaleString(dateLocale(), {
                   weekday: "long",
                   month: "long",
                   day: "numeric",

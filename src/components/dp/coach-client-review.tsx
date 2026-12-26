@@ -20,6 +20,7 @@ import { fetchWaiver } from "@/lib/dp-waivers";
 import { ratingLabel } from "@/lib/ratings";
 import { formatWeight } from "@/lib/units";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/lib/i18n";
 
 const said = (text: string) => (/^\s*(no(ne)?)?\s*$/i.test(text) ? "" : text.trim());
 
@@ -103,7 +104,7 @@ export function ClientHealth({ clientId }: { clientId: string }) {
             </ul>
           )}
           <p className="mt-4 text-sm text-muted-foreground">
-            Answered {new Date(h.updated_at).toLocaleDateString()}
+            Answered {new Date(h.updated_at).toLocaleDateString(dateLocale())}
           </p>
         </>
       )}
@@ -143,7 +144,7 @@ export function ClientSignedForm({ clientId }: { clientId: string }) {
         <span className="flex-1">
           <span className="block text-lg font-bold">Signed form</span>
           <span className="block text-muted-foreground">
-            Signed {signedAt.toLocaleDateString()}
+            Signed {signedAt.toLocaleDateString(dateLocale())}
           </span>
         </span>
         <span className="font-semibold">Open</span>
@@ -151,7 +152,7 @@ export function ClientSignedForm({ clientId }: { clientId: string }) {
       <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto bg-white p-6 text-black sm:p-10">
         <DialogTitle className="pr-6 text-2xl font-bold">Signed form</DialogTitle>
         <DialogDescription className="text-base text-neutral-600">
-          Signed by {signed.fullName} on {signedAt.toLocaleString()}
+          Signed by {signed.fullName} on {signedAt.toLocaleString(dateLocale())}
         </DialogDescription>
         {signed.version === WAIVER_VERSION ? (
           <WaiverText />
@@ -164,7 +165,9 @@ export function ClientSignedForm({ clientId }: { clientId: string }) {
             alt={`Signature of ${signed.fullName}`}
             className="h-28 max-w-full object-contain object-left"
           />
-          <p className="font-semibold">{signed.fullName}</p>
+          <p translate="no" className="font-semibold">
+            {signed.fullName}
+          </p>
         </div>
       </DialogContent>
     </Dialog>
@@ -206,7 +209,7 @@ export function ClientCheckIns({ clientId, waiting }: { clientId: string; waitin
 
 /** "2026-12-28" is a day, not a moment, so it is read in local time. */
 const dayOf = (day: string) =>
-  new Date(`${day}T00:00`).toLocaleDateString([], { month: "long", day: "numeric" });
+  new Date(`${day}T00:00`).toLocaleDateString(dateLocale(), { month: "long", day: "numeric" });
 
 function CheckInReview({ checkIn, clientId }: { checkIn: SharedCheckIn; clientId: string }) {
   const review = useReviewCheckIn(clientId);
@@ -221,7 +224,11 @@ function CheckInReview({ checkIn, clientId }: { checkIn: SharedCheckIn; clientId
         Energy {ratingLabel(checkIn.energy)}, hunger {ratingLabel(checkIn.hunger)}, recovery{" "}
         {ratingLabel(checkIn.recovery)}
       </p>
-      {checkIn.notes && <p className="mt-3 whitespace-pre-line break-words">{checkIn.notes}</p>}
+      {checkIn.notes && (
+        <p translate="no" className="mt-3 whitespace-pre-line break-words">
+          {checkIn.notes}
+        </p>
+      )}
       {checkIn.photoUrls.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {checkIn.photoUrls.map((url, i) => (

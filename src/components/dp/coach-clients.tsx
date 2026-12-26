@@ -130,7 +130,9 @@ function ClientList({ clients }: { clients: CoachClient[] }) {
               className="flex min-h-20 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-foreground"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-lg font-bold">{c.name}</span>
+                <span translate="no" className="block truncate text-lg font-bold">
+                  {c.name}
+                </span>
                 <span className="block text-muted-foreground">{planName(c.monthlyAmount)}</span>
               </span>
               {waitingFor(c) > 0 && (
@@ -194,7 +196,9 @@ function ClientPage({ client }: { client: CoachClient }) {
   return (
     <div>
       <BackToClients />
-      <h1 className="dp-wide mt-1 break-words text-3xl">{client.name}</h1>
+      <h1 translate="no" className="dp-wide mt-1 break-words text-3xl">
+        {client.name}
+      </h1>
       <p className="mt-1 text-lg text-muted-foreground">
         {planName(client.monthlyAmount)}
         {days > 0 && `, ${days} ${days === 1 ? "day" : "days"} in a row`}
@@ -205,7 +209,7 @@ function ClientPage({ client }: { client: CoachClient }) {
         <PlanLink clientId={client.id} show="meals" icon={Apple} name="Meals" />
       </nav>
       <Link to="/messages" search={{ client: client.id }} className={`${SOFT_BUTTON} mt-3`}>
-        Message {client.name.split(/[\s@]/)[0]}
+        {`Message ${client.name.split(/[\s@]/)[0]}`}
       </Link>
 
       <div className="mt-6 space-y-3">

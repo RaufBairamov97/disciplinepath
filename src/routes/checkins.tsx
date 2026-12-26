@@ -340,7 +340,11 @@ function CheckInsPage() {
                     </div>
                   ))}
                 </div>
-                {ci.notes && <p className="mt-3 text-xs text-muted-foreground">{ci.notes}</p>}
+                {ci.notes && (
+                  <p translate="no" className="mt-3 text-xs text-muted-foreground">
+                    {ci.notes}
+                  </p>
+                )}
                 {ci.photos.length > 0 && (
                   <div className="mt-3 flex gap-2">
                     {ci.photos.map((src, i) => (
@@ -356,7 +360,7 @@ function CheckInsPage() {
                 {ci.reply && (
                   <p className="mt-3 whitespace-pre-line border-l-2 border-foreground pl-3 text-sm">
                     <span className="dp-kicker block">Coach</span>
-                    {ci.reply}
+                    <span translate="no">{ci.reply}</span>
                   </p>
                 )}
               </li>

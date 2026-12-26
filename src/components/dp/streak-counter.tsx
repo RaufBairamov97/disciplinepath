@@ -8,6 +8,7 @@
 import * as React from "react";
 import { Flame, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { todayKey } from "@/lib/dp-store";
 import { displayStreak, type StreakStats } from "@/lib/gamification";
 
 export function StreakCounter({
@@ -19,7 +20,7 @@ export function StreakCounter({
   className?: string;
   onOpenBadges?: () => void;
 }) {
-  const current = displayStreak(stats);
+  const current = displayStreak(stats, todayKey());
   const live = current > 0;
   const [bumped, setBumped] = React.useState(false);
 

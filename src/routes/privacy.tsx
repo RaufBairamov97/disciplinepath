@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth-context";
 import { eraseSharedData, useHealthSharing } from "@/lib/coaching";
 import { useDP } from "@/lib/dp-store";
 import { HEALTH_CONSENT_VERSION, WAIVER_VERSION } from "@/lib/dp-types";
+import { dateLocale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/privacy")({
   staticData: { sitemap: true },
@@ -169,7 +170,7 @@ function PrivacyPage() {
               <dt className="font-semibold">Health data consent</dt>
               <dd className="mt-1 text-muted-foreground">
                 {client.healthConsent
-                  ? `Version ${client.healthConsent.version} · ${new Date(client.healthConsent.grantedAt).toLocaleString()}`
+                  ? `Version ${client.healthConsent.version} · ${new Date(client.healthConsent.grantedAt).toLocaleString(dateLocale())}`
                   : `Not granted (current version ${HEALTH_CONSENT_VERSION})`}
               </dd>
               <ShareHealthAnswers />
@@ -178,7 +179,7 @@ function PrivacyPage() {
               <dt className="font-semibold">Waiver</dt>
               <dd className="mt-1 break-words text-muted-foreground">
                 {client.waiver
-                  ? `Version ${client.waiver.version} · ${new Date(client.waiver.signedAt).toLocaleString()} · record ${client.waiver.recordHash}`
+                  ? `Version ${client.waiver.version} · ${new Date(client.waiver.signedAt).toLocaleString(dateLocale())} · record ${client.waiver.recordHash}`
                   : `Not signed (current version ${WAIVER_VERSION})`}
               </dd>
             </div>
@@ -205,7 +206,7 @@ function PrivacyPage() {
                       {event.type}
                     </span>
                     <time className="text-xs text-muted-foreground" dateTime={event.at}>
-                      {new Date(event.at).toLocaleString()}
+                      {new Date(event.at).toLocaleString(dateLocale())}
                     </time>
                   </div>
                   <p className="mt-1 break-words text-muted-foreground">{event.detail}</p>

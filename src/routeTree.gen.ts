@@ -41,6 +41,7 @@ import { Route as ApiV1AuthLoginRouteImport } from './routes/api/v1/auth/login'
 import { Route as ApiV1AuthLogoutRouteImport } from './routes/api/v1/auth/logout'
 import { Route as ApiV1AuthRefreshRouteImport } from './routes/api/v1/auth/refresh'
 import { Route as ApiV1AuthRegisterRouteImport } from './routes/api/v1/auth/register'
+import { Route as ApiV1BookingsNotifyRouteImport } from './routes/api/v1/bookings/notify'
 import { Route as ApiV1CoachClientsRouteImport } from './routes/api/v1/coach/clients'
 import { Route as ApiV1CoachNotesRouteImport } from './routes/api/v1/coach/notes'
 import { Route as ApiV1ContentDailyQuoteRouteImport } from './routes/api/v1/content/daily-quote'
@@ -214,6 +215,11 @@ const ApiV1AuthRegisterRoute = ApiV1AuthRegisterRouteImport.update({
   path: '/api/v1/auth/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1BookingsNotifyRoute = ApiV1BookingsNotifyRouteImport.update({
+  id: '/api/v1/bookings/notify',
+  path: '/api/v1/bookings/notify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1CoachClientsRoute = ApiV1CoachClientsRouteImport.update({
   id: '/api/v1/coach/clients',
   path: '/api/v1/coach/clients',
@@ -307,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/auth/logout': typeof ApiV1AuthLogoutRoute
   '/api/v1/auth/refresh': typeof ApiV1AuthRefreshRoute
   '/api/v1/auth/register': typeof ApiV1AuthRegisterRoute
+  '/api/v1/bookings/notify': typeof ApiV1BookingsNotifyRoute
   '/api/v1/coach/clients': typeof ApiV1CoachClientsRoute
   '/api/v1/coach/notes': typeof ApiV1CoachNotesRoute
   '/api/v1/content/daily-quote': typeof ApiV1ContentDailyQuoteRoute
@@ -352,6 +359,7 @@ export interface FileRoutesByTo {
   '/api/v1/auth/logout': typeof ApiV1AuthLogoutRoute
   '/api/v1/auth/refresh': typeof ApiV1AuthRefreshRoute
   '/api/v1/auth/register': typeof ApiV1AuthRegisterRoute
+  '/api/v1/bookings/notify': typeof ApiV1BookingsNotifyRoute
   '/api/v1/coach/clients': typeof ApiV1CoachClientsRoute
   '/api/v1/coach/notes': typeof ApiV1CoachNotesRoute
   '/api/v1/content/daily-quote': typeof ApiV1ContentDailyQuoteRoute
@@ -398,6 +406,7 @@ export interface FileRoutesById {
   '/api/v1/auth/logout': typeof ApiV1AuthLogoutRoute
   '/api/v1/auth/refresh': typeof ApiV1AuthRefreshRoute
   '/api/v1/auth/register': typeof ApiV1AuthRegisterRoute
+  '/api/v1/bookings/notify': typeof ApiV1BookingsNotifyRoute
   '/api/v1/coach/clients': typeof ApiV1CoachClientsRoute
   '/api/v1/coach/notes': typeof ApiV1CoachNotesRoute
   '/api/v1/content/daily-quote': typeof ApiV1ContentDailyQuoteRoute
@@ -445,6 +454,7 @@ export interface FileRouteTypes {
     | '/api/v1/auth/logout'
     | '/api/v1/auth/refresh'
     | '/api/v1/auth/register'
+    | '/api/v1/bookings/notify'
     | '/api/v1/coach/clients'
     | '/api/v1/coach/notes'
     | '/api/v1/content/daily-quote'
@@ -490,6 +500,7 @@ export interface FileRouteTypes {
     | '/api/v1/auth/logout'
     | '/api/v1/auth/refresh'
     | '/api/v1/auth/register'
+    | '/api/v1/bookings/notify'
     | '/api/v1/coach/clients'
     | '/api/v1/coach/notes'
     | '/api/v1/content/daily-quote'
@@ -535,6 +546,7 @@ export interface FileRouteTypes {
     | '/api/v1/auth/logout'
     | '/api/v1/auth/refresh'
     | '/api/v1/auth/register'
+    | '/api/v1/bookings/notify'
     | '/api/v1/coach/clients'
     | '/api/v1/coach/notes'
     | '/api/v1/content/daily-quote'
@@ -581,6 +593,7 @@ export interface RootRouteChildren {
   ApiV1AuthLogoutRoute: typeof ApiV1AuthLogoutRoute
   ApiV1AuthRefreshRoute: typeof ApiV1AuthRefreshRoute
   ApiV1AuthRegisterRoute: typeof ApiV1AuthRegisterRoute
+  ApiV1BookingsNotifyRoute: typeof ApiV1BookingsNotifyRoute
   ApiV1CoachClientsRoute: typeof ApiV1CoachClientsRoute
   ApiV1CoachNotesRoute: typeof ApiV1CoachNotesRoute
   ApiV1ContentDailyQuoteRoute: typeof ApiV1ContentDailyQuoteRoute
@@ -820,6 +833,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AuthRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/bookings/notify': {
+      id: '/api/v1/bookings/notify'
+      path: '/api/v1/bookings/notify'
+      fullPath: '/api/v1/bookings/notify'
+      preLoaderRoute: typeof ApiV1BookingsNotifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/coach/clients': {
       id: '/api/v1/coach/clients'
       path: '/api/v1/coach/clients'
@@ -933,6 +953,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1AuthLogoutRoute: ApiV1AuthLogoutRoute,
   ApiV1AuthRefreshRoute: ApiV1AuthRefreshRoute,
   ApiV1AuthRegisterRoute: ApiV1AuthRegisterRoute,
+  ApiV1BookingsNotifyRoute: ApiV1BookingsNotifyRoute,
   ApiV1CoachClientsRoute: ApiV1CoachClientsRoute,
   ApiV1CoachNotesRoute: ApiV1CoachNotesRoute,
   ApiV1ContentDailyQuoteRoute: ApiV1ContentDailyQuoteRoute,

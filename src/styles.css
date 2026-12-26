@@ -326,3 +326,8 @@
     outline-offset: 1px;
   }
 }
+
+/* The words of the chosen language are still loading. See page-translator.tsx. */
+.dp-translating body {
+  visibility: hidden;
+}

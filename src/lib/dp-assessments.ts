@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { ASSESSMENT_COLUMNS, toOnboarding, type AssessmentRow } from "./assessment-row";
 import { HEALTH_CONSENT_VERSION, type Onboarding } from "./dp-types";
 
 /**
@@ -8,54 +9,14 @@ import { HEALTH_CONSENT_VERSION, type Onboarding } from "./dp-types";
 
 const DEMO_KEY = "dp_demo_assessment_v1";
 
-type Row = {
-  goal: string;
-  sport: string;
-  age: number;
-  weight: number;
-  height: number;
-  activity_level: string;
-  sleep_hours: number;
-  body_type: string;
-  injuries: string;
-  joint_issues: string[];
-  fractures: string;
-  asthma: string;
-  medication: string;
-  other_conditions: string;
-  updated_at?: string;
-};
-
-function toOnboarding(r: Row): Onboarding {
-  return {
-    goal: r.goal,
-    sport: r.sport,
-    age: Number(r.age),
-    weight: Number(r.weight),
-    height: Number(r.height),
-    activityLevel: r.activity_level,
-    sleepHours: Number(r.sleep_hours),
-    bodyType: r.body_type,
-    injuries: r.injuries ?? "",
-    jointIssues: r.joint_issues ?? [],
-    fractures: r.fractures ?? "",
-    asthma: r.asthma ?? "",
-    medication: r.medication ?? "",
-    otherConditions: r.other_conditions ?? "",
-    completedAt: r.updated_at ?? new Date().toISOString(),
-  };
-}
-
 export async function fetchAssessment(userId: string): Promise<Onboarding | null> {
   const { data, error } = await supabase
     .from("assessments")
-    .select(
-      "goal, sport, age, weight, height, activity_level, sleep_hours, body_type, injuries, joint_issues, fractures, asthma, medication, other_conditions, updated_at",
-    )
+    .select(ASSESSMENT_COLUMNS)
     .eq("user_id", userId)
     .maybeSingle();
   if (error || !data) return null;
-  return toOnboarding(data as Row);
+  return toOnboarding(data as AssessmentRow);
 }
 
 export async function saveAssessment(

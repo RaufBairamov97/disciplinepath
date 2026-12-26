@@ -1,8 +1,10 @@
 /** In-person sessions between a client and their coach. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "@/lib/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { SESSIONS_PER_MONTH } from "@/lib/plans";
+import { dateLocale } from "@/lib/i18n";
 
 export type Booking = Database["public"]["Tables"]["session_bookings"]["Row"];
 export type BookingAnswer = "confirmed" | "declined" | "cancelled";
@@ -29,9 +31,15 @@ const ALREADY_ASKED = "23505";
 const LIMIT_REACHED = "P0001";
 
 export const formatDay = (at: string | Date) =>
-  new Date(at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  new Date(at).toLocaleDateString(dateLocale(), {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 export const formatTime = (at: string | Date) =>
-  new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(":00", "");
+  new Date(at)
+    .toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" })
+    .replace(/:00(?= ?[AP]M)/, "");
 
 export const isOpen = (b: Booking) => b.status === "requested" || b.status === "confirmed";
 
@@ -119,22 +127,31 @@ export function useFullSessions(userId: string | null | undefined) {
   });
 }
 
+/** Best effort: the booking is saved either way, and both see it in the app. */
+const tellTheOther = (id: string) =>
+  void apiClient.post("/v1/bookings/notify", { id }).catch(() => undefined);
+
 export function useRequestBooking(userId: string | null | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { startsAt: Date; location: string }) => {
       if (!userId) throw new Error("Sign in to book a session.");
-      const { error } = await supabase.from("session_bookings").insert({
-        client_id: userId,
-        starts_at: input.startsAt.toISOString(),
-        ends_at: new Date(input.startsAt.getTime() + SESSION_MINUTES * 60_000).toISOString(),
-        location: input.location,
-      });
+      const { data, error } = await supabase
+        .from("session_bookings")
+        .insert({
+          client_id: userId,
+          starts_at: input.startsAt.toISOString(),
+          ends_at: new Date(input.startsAt.getTime() + SESSION_MINUTES * 60_000).toISOString(),
+          location: input.location,
+        })
+        .select("id")
+        .single();
       if (error?.code === ALREADY_ASKED) throw new Error("You already asked for that time.");
       if (error?.code === LIMIT_REACHED) {
         throw new Error(`You have used your ${SESSIONS_PER_MONTH} sessions for that month.`);
       }
       if (error) throw new Error("Your request was not sent. Please try again.");
+      tellTheOther(data.id);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bookings"] }),
   });
@@ -149,6 +166,7 @@ export function useCancelBooking() {
         .update({ status: "cancelled" })
         .eq("id", id);
       if (error) throw error;
+      tellTheOther(id);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bookings"] }),
   });
@@ -172,6 +190,7 @@ export function useAnswerBooking(coachId: string | null | undefined) {
       }
       if (error?.code === LIMIT_REACHED) throw new Error("That session already has two people.");
       if (error) throw new Error("That did not save. Please try again.");
+      tellTheOther(input.id);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bookings"] }),
   });

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { useSendMessage, useThread } from "@/lib/use-messaging";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/lib/i18n";
 
 const MAX_LENGTH = 4000;
 
@@ -16,10 +17,14 @@ const isSameDay = (a: string, b: string) =>
 const dayName = (at: string) =>
   isSameDay(at, new Date().toISOString())
     ? "Today"
-    : new Date(at).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+    : new Date(at).toLocaleDateString(dateLocale(), {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      });
 
 const time = (at: string) =>
-  new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  new Date(at).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" });
 
 /** How every chat looks. `onSend` gives the text back when it was not sent. */
 export function ChatView({
@@ -69,6 +74,7 @@ export function ChatView({
               )}
               <div className={cn("flex flex-col", m.mine ? "items-end" : "items-start")}>
                 <p
+                  translate="no"
                   className={cn(
                     "max-w-[85%] whitespace-pre-wrap break-words rounded-3xl px-5 py-3",
                     m.mine ? "bg-black text-white" : "bg-muted",

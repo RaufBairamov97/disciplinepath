@@ -6,6 +6,7 @@ import { PlainField } from "@/components/dp/plain";
 import type { Allergies } from "@/lib/allergies";
 import type { FoodEntry } from "@/lib/dp-types";
 import { QUICK_ADD_GROUPS } from "@/lib/quick-foods";
+import { inMyLanguage } from "@/lib/translate-text";
 
 type NewFood = Pick<FoodEntry, "name" | "kcal" | "protein" | "carbs" | "fat">;
 
@@ -27,7 +28,9 @@ export function AddFood({
 
   const search = name.trim().toLowerCase();
   const found = COMMON.filter(
-    (food) => food.name.toLowerCase().includes(search) && !allergies.blocks(food.name),
+    (food) =>
+      [food.name, inMyLanguage(food.name)].some((n) => n.toLowerCase().includes(search)) &&
+      !allergies.blocks(food.name),
   ).slice(0, 6);
   const risky = search.length > 2 && allergies.blocks(name);
 

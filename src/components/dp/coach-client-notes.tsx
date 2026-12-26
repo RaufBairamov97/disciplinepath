@@ -15,6 +15,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { apiClient } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/lib/i18n";
 
 const NEEDS_CARE = new Set(["injury", "joint_pain", "substitution_request"]);
 const FIELD = cn(PLAIN_TEXTAREA, "bg-background");
@@ -64,7 +65,10 @@ function NoteItem({ note }: { note: CoachClient["notes"][number] }) {
   return (
     <li className="rounded-2xl bg-background p-4">
       <p className="text-sm text-muted-foreground">
-        {new Date(note.createdAt).toLocaleDateString([], { month: "long", day: "numeric" })}
+        {new Date(note.createdAt).toLocaleDateString(dateLocale(), {
+          month: "long",
+          day: "numeric",
+        })}
       </p>
       {careful.length > 0 && (
         <p className="font-semibold">
@@ -74,7 +78,9 @@ function NoteItem({ note }: { note: CoachClient["notes"][number] }) {
             .replace(/^./, (c) => c.toUpperCase())}
         </p>
       )}
-      <p className="mt-1 whitespace-pre-line break-words">{note.content}</p>
+      <p translate="no" className="mt-1 whitespace-pre-line break-words">
+        {note.content}
+      </p>
       {note.answered ? (
         <p className="mt-2 text-sm text-muted-foreground">You answered this.</p>
       ) : (
@@ -268,7 +274,7 @@ function DatesForm({
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{date.title}</span>
               <span className="block text-muted-foreground">
-                {new Date(date.starts_at).toLocaleString([], {
+                {new Date(date.starts_at).toLocaleString(dateLocale(), {
                   weekday: "short",
                   month: "short",
                   day: "numeric",

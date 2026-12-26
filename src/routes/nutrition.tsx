@@ -33,6 +33,7 @@ import { NUTRITION_MIN } from "@/lib/plans";
 import { DAY_NAMES, DAYS } from "@/lib/training-week";
 import { useMyCoachPlan, useMyWorkouts } from "@/lib/use-coach-plan";
 import { cn } from "@/lib/utils";
+import { inMyLanguage } from "@/lib/translate-text";
 
 export const Route = createFileRoute("/nutrition")({
   staticData: { sitemap: false },
@@ -302,7 +303,7 @@ function PickMeal({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl bg-white p-6 text-black">
         <DialogHeader className="text-left">
-          <DialogTitle className="text-2xl font-bold">Pick your {slot.toLowerCase()}</DialogTitle>
+          <DialogTitle className="text-2xl font-bold">{`Pick your ${slot.toLowerCase()}`}</DialogTitle>
           <DialogDescription className="text-base text-neutral-600">
             All of these fit your day. Your pick stays for this day every week.
           </DialogDescription>
@@ -484,7 +485,10 @@ function Shopping({ mealsOn }: { mealsOn: (dayIndex: number) => PlannedMeal[] })
     try {
       await navigator.clipboard.writeText(
         list
-          .map((item) => `${item.name}: ${shopAmount(item.name, item.qty, item.unit)}`)
+          .map(
+            (item) =>
+              `${inMyLanguage(item.name)}: ${inMyLanguage(shopAmount(item.name, item.qty, item.unit))}`,
+          )
           .join("\n"),
       );
       toast.success("List copied.");

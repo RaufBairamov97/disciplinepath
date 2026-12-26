@@ -197,7 +197,12 @@ function RequestForm({ userId, bookings }: { userId: string; bookings: Booking[]
         })}
       </div>
 
-      <ChoiceRow label="Where" options={PLACES} value={place} onPick={pickPlace} />
+      <ChoiceRow
+        label="Where"
+        options={PLACES.map((value) => ({ value, label: value === "Home" ? "At home" : value }))}
+        value={place}
+        onPick={pickPlace}
+      />
       {place && (
         <PlainField
           id="booking-location"
@@ -254,7 +259,9 @@ function MySessions({ query }: { query: ReturnType<typeof useBookings> }) {
               </div>
               <Place location={booking.location} />
               {booking.coach_reply && (
-                <p className="mt-1 rounded-2xl bg-muted p-3">{booking.coach_reply}</p>
+                <p translate="no" className="mt-1 rounded-2xl bg-muted p-3">
+                  {booking.coach_reply}
+                </p>
               )}
               {isOpen(booking) && (
                 <div className="mt-3 flex gap-2">

@@ -30,6 +30,7 @@ import { useFinishWorkout } from "@/lib/use-finish-workout";
 import { useUnreadMessages } from "@/lib/use-messaging";
 import { useStreak } from "@/lib/use-streak";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard")({
   staticData: { sitemap: false },
@@ -112,7 +113,11 @@ function ClientHome() {
       <p className="mt-2 text-lg text-muted-foreground">
         {isTrial(c.payment)
           ? `Free week: ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`
-          : now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+          : now.toLocaleDateString(dateLocale(), {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
       </p>
 
       <div className="mt-6 grid gap-3 lg:grid-cols-2 lg:gap-5">

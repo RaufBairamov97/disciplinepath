@@ -57,6 +57,47 @@ const INSIDE: [RegExp, string][] = [
   [/avocado|banana/i, "latex"],
 ];
 
+/**
+ * French and Spanish words people may type, without accents, and what they mean.
+ * Only the common ones: any other word stays unclear, and then no meal is suggested.
+ */
+const FOREIGN: [RegExp, string][] = [
+  [
+    /\blaits?\b|lactose|lactosa|laitier|leche|lacteo|fromage|queso|yaourt|\bnata\b|mantequilla/,
+    "milk",
+  ],
+  [/\boeufs?\b|huevo/, "eggs"],
+  [/arachide|cacahuete|cacahuate|\bmani(es)?\b/, "peanuts"],
+  [
+    /\bnoix\b|noisette|amande|pistache|cajou|fruits? a coque|nuez|nueces|almendra|avellana|anacardo|pistacho|frutos? secos?/,
+    "tree nuts",
+  ],
+  [
+    /\bbles?\b|trigo|\bpain\b|\bpan\b|farine|harina|\bpates\b|\borge\b|seigle|cebada|centeno|avoine|avena|celia/,
+    "wheat",
+  ],
+  [/soja/, "soy"],
+  [/poisson|pescado|saumon|\bthon\b|\batun\b|morue|cabillaud|bacalao/, "fish"],
+  [
+    /fruits? de mer|crustace|crevette|marisco|\bgambas?\b|camaron|langostin|moules?\b|mejillon|homard|langosta/,
+    "shellfish",
+  ],
+  [/sesamo|ajonjoli/, "sesame"],
+];
+const plainLetters = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/œ/g, "oe")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+/** Adds the English word next to a French or Spanish one. */
+const inEnglish = (text: string) => {
+  const plain = plainLetters(text);
+  const found = FOREIGN.filter(([word]) => word.test(plain)).map(([, english]) => english);
+  return [plain === text.toLowerCase() ? text : `${text} ${plain}`, ...found].join(" ");
+};
+
 const everythingIn = (food: string) =>
   [food, ...INSIDE.filter(([name]) => name.test(food)).map(([, inside]) => inside)]
     .join(" ")
@@ -91,7 +132,7 @@ export function readAllergies(notes: string | undefined, foods: readonly string[
     .filter(Boolean);
   const checks = names.map((name): ((food: string) => boolean) | null => {
     const tapped = ALLERGENS.find((a) => a.toLowerCase() === name.toLowerCase());
-    const groups = tapped ? [tapped] : ALLERGENS.filter((a) => WORDS[a].test(name));
+    const groups = tapped ? [tapped] : ALLERGENS.filter((a) => WORDS[a].test(inEnglish(name)));
     const stem = root(name);
     const named = (food: string) =>
       !tapped &&
@@ -107,7 +148,7 @@ export function readAllergies(notes: string | undefined, foods: readonly string[
             .join(" "),
         );
     if (groups.length === 0 && !foods.some(named)) return null;
-    return (food) => groups.some((a) => WORDS[a].test(food)) || named(food);
+    return (food) => groups.some((a) => WORDS[a].test(inEnglish(food))) || named(food);
   });
   return {
     names,

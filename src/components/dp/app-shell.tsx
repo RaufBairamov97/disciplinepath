@@ -20,7 +20,6 @@ import { hasAccess } from "@/lib/dp-access";
 import { cn } from "@/lib/utils";
 import { DPMark, MotivationSplash } from "./motivation";
 import { DPErrorBoundary } from "./error-boundary";
-import { useT } from "@/lib/i18n";
 
 const CLIENT_TABS = [
   { to: "/dashboard", label: "Home", icon: Home },
@@ -57,7 +56,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const funnelComplete = isCoach || hasAccess(state.client.payment);
   const nav = isCoach ? COACH_NAV : funnelComplete ? CLIENT_NAV : [];
   const tabs = isCoach ? COACH_TABS : CLIENT_TABS;
-  const t = useT();
 
   const links = (onClick?: () => void) =>
     nav.map((n) => (
@@ -72,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             : "border-b-2 border-transparent text-neutral-300 hover:text-white",
         )}
       >
-        {t(n.label)}
+        {n.label}
       </Link>
     ));
 
@@ -93,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         >
           <Icon className="h-4 w-4 shrink-0" />
-          {t(n.label)}
+          {n.label}
         </Link>
       );
     });
@@ -104,18 +102,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link to={isCoach ? "/coach" : "/dashboard"} className="flex items-center gap-2">
             <span className="dp-wide text-2xl uppercase text-gold">Discipline</span>
-            {isCoach && <span className="text-sm text-white">{t("Coach")}</span>}
+            {isCoach && <span className="text-sm text-white">Coach</span>}
           </Link>
 
           <nav className="hidden items-center gap-1 lg:flex">{links()}</nav>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-neutral-300 lg:inline">{state.user?.name}</span>
+            <span translate="no" className="hidden text-xs text-neutral-300 lg:inline">
+              {state.user?.name}
+            </span>
             <Button
               variant="ghost"
               size="icon"
               className="h-11 w-11 hover:bg-white/10 hover:text-white"
-              aria-label={t("Settings")}
+              aria-label="Settings"
               onClick={() => navigate({ to: "/settings" })}
             >
               <Settings className="h-4 w-4" />
@@ -124,14 +124,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               variant="ghost"
               size="sm"
               className="min-h-11 px-2.5 hover:bg-white/10 hover:text-white sm:px-3"
-              aria-label={t("Log out")}
+              aria-label="Log out"
               onClick={() => {
                 signOut();
                 navigate({ to: "/auth" });
               }}
             >
               <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("Log out")}</span>
+              <span className="hidden sm:inline">Log out</span>
             </Button>
             <Sheet>
               <SheetTrigger asChild>
@@ -139,15 +139,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   variant="ghost"
                   size="icon"
                   className="h-11 w-11 hover:bg-white/10 hover:text-white lg:hidden"
-                  aria-label={t("Open menu")}
+                  aria-label="Open menu"
                 >
                   <Menu className="h-4 w-4" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-72">
-                <SheetTitle className="px-4 pt-4 text-base font-semibold">
-                  {t("DP Navigation")}
-                </SheetTitle>
+                <SheetTitle className="px-4 pt-4 text-base font-semibold">DP Navigation</SheetTitle>
                 <div className="mt-4 flex flex-col gap-1 px-3">{drawerLinks()}</div>
               </SheetContent>
             </Sheet>
@@ -162,14 +160,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <footer className="mt-12 border-t border-border py-6 pb-24 lg:pb-6">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-muted-foreground">
           <p className="dp-kicker">DP · DISC · DISCIP · SD</p>
-          <p>{t("DP is coaching guidance, not medical care.")}</p>
-          <p>{t("Copyright ©2026 DP. All rights reserved.")}</p>
+          <p>DP is coaching guidance, not medical care.</p>
+          <p>Copyright ©2026 DP. All rights reserved.</p>
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             <Link to="/terms" className="underline underline-offset-2 hover:text-foreground">
-              {t("Terms of Service")}
+              Terms of Service
             </Link>
             <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">
-              {t("Privacy Policy")}
+              Privacy Policy
             </Link>
           </p>
         </div>
@@ -195,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   )}
                 >
                   <Icon className="h-5 w-5" />
-                  {t(tab.label)}
+                  {tab.label}
                 </Link>
               );
             })}

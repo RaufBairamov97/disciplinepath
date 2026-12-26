@@ -1,167 +1,90 @@
 import * as React from "react";
-import { getLang, translate, type Lang } from "@/lib/i18n";
-import { translateTexts } from "@/lib/translate.functions";
+import { getLang } from "@/lib/i18n";
+import { setTranslator, translator } from "@/lib/translate-text";
 
-const CACHE_PREFIX = "dp_i18n_cache_";
-const ATTRS = ["placeholder", "aria-label", "title"] as const;
-const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA", "SVG"]);
+const ATTRS = ["placeholder", "aria-label", "title", "alt"];
+const SKIP = "script,style,noscript,code,pre,textarea,[translate='no']";
+/** Matches the class set in the page head while the words load. */
+const LOADING_CLASS = "dp-translating";
 
-type Cache = Record<string, string>;
-const originals = new WeakMap<Node, string>();
-const attrOriginals = new WeakMap<Element, Record<string, string>>();
-
-function loadCache(lang: Lang): Cache {
-  try {
-    return JSON.parse(localStorage.getItem(CACHE_PREFIX + lang) || "{}");
-  } catch {
-    return {};
-  }
-}
-function saveCache(lang: Lang, c: Cache) {
-  try {
-    localStorage.setItem(CACHE_PREFIX + lang, JSON.stringify(c));
-  } catch {
-    /* quota */
-  }
-}
-
-function translatable(s: string) {
-  const t = s.trim();
-  return t.length > 1 && t.length < 600 && /[A-Za-z]{2,}/.test(t);
-}
-
-function skipped(el: Element | null): boolean {
-  for (let e = el; e; e = e.parentElement) {
-    if (SKIP.has(e.tagName.toUpperCase())) return true;
-    if (e.hasAttribute("data-no-translate") || e.getAttribute("translate") === "no") return true;
-  }
-  return false;
-}
-
-/** Translates every visible text in the app into the chosen language. */
+/**
+ * Shows the app in French or Spanish. New text is changed before it is painted,
+ * so pages never flash in English. Mark what people wrote themselves, such as
+ * names and messages, with translate="no".
+ */
 export function PageTranslator() {
   React.useEffect(() => {
-    let lang = getLang();
-    let cache = loadCache(lang);
-    const pending = new Set<string>();
-    let inflight = false;
-    let timer: number | undefined;
-    let writing = false;
+    const lang = getLang();
+    const root = document.documentElement;
+    if (lang === "EN") return;
+    root.lang = lang.toLowerCase();
 
-    const lookup = (src: string) => {
-      if (lang === "EN") return src;
-      const key = src.trim();
-      const dict = translate(lang, key);
-      if (dict !== key) return src.replace(key, dict);
-      const c = cache[key];
-      if (c) return src.replace(key, c);
-      pending.add(key);
-      return null;
-    };
+    let stopped = false;
+    let observer: MutationObserver | undefined;
+    // What each text was in English and what we wrote, to tell our own changes from the app's.
+    const written = new WeakMap<Node, string>();
 
-    const apply = (root: Node) => {
-      writing = true;
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      const nodes: Text[] = [];
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
-      for (const n of nodes) {
-        if (skipped(n.parentElement)) continue;
-        const cur = n.nodeValue ?? "";
-        let orig = originals.get(n);
-        // React replaced text since we last translated → new original
-        if (orig === undefined || (cur !== orig && cur !== lookupSilent(orig))) {
-          orig = cur;
-          originals.set(n, orig);
+    const start = (words: Record<string, string>) => {
+      const translate = translator(words);
+      setTranslator(translate);
+
+      const changeText = (node: Node) => {
+        const now = node.nodeValue ?? "";
+        if (written.get(node) === now || node.parentElement?.closest(SKIP)) return;
+        const next = translate(now);
+        written.set(node, next);
+        if (next !== now) node.nodeValue = next;
+      };
+      const done = new WeakMap<Element, Record<string, string>>();
+      const changeAttribute = (el: Element, name: string) => {
+        const now = el.getAttribute(name);
+        const mine = done.get(el) ?? {};
+        // A textarea's own words are skipped, but its label and hint are ours.
+        const own = el.matches("textarea") ? el.parentElement : el;
+        if (now === null || mine[name] === now || own?.closest(SKIP)) return;
+        const next = translate(now);
+        done.set(el, { ...mine, [name]: next });
+        if (next !== now) el.setAttribute(name, next);
+      };
+      const changeAll = (node: Node) => {
+        if (node.nodeType === Node.TEXT_NODE) return changeText(node);
+        if (!(node instanceof Element)) return;
+        const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode(); text; text = texts.nextNode()) changeText(text);
+        for (const name of ATTRS) {
+          changeAttribute(node, name);
+          node.querySelectorAll(`[${name}]`).forEach((el) => changeAttribute(el, name));
         }
-        if (!translatable(orig)) continue;
-        const next = lang === "EN" ? orig : lookup(orig);
-        if (next !== null && next !== cur) n.nodeValue = next;
-      }
-      const els =
-        root instanceof Element || root instanceof Document
-          ? (root as ParentNode).querySelectorAll("[placeholder],[aria-label],[title]")
-          : [];
-      els.forEach((el) => {
-        if (skipped(el)) return;
-        const store = attrOriginals.get(el) ?? {};
-        for (const a of ATTRS) {
-          const cur = el.getAttribute(a);
-          if (cur == null) continue;
-          if (store[a] === undefined || (cur !== store[a] && cur !== lookupSilent(store[a]))) store[a] = cur;
-          if (!translatable(store[a])) continue;
-          const next = lang === "EN" ? store[a] : lookup(store[a]);
-          if (next !== null && next !== cur) el.setAttribute(a, next);
+      };
+
+      observer = new MutationObserver((changes) => {
+        for (const change of changes) {
+          if (change.type === "childList") change.addedNodes.forEach(changeAll);
+          else if (change.type === "characterData") changeText(change.target);
+          else changeAttribute(change.target as Element, change.attributeName!);
         }
-        attrOriginals.set(el, store);
       });
-      writing = false;
-      if (pending.size) schedule();
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ATTRS,
+      });
+      changeAll(document.body);
     };
 
-    const lookupSilent = (src: string) => {
-      if (lang === "EN") return src;
-      const key = src.trim();
-      const dict = translate(lang, key);
-      if (dict !== key) return src.replace(key, dict);
-      return cache[key] ? src.replace(key, cache[key]) : src;
-    };
-
-    const flush = async () => {
-      if (inflight || lang === "EN" || !pending.size) return;
-      inflight = true;
-      const forLang = lang;
-      const batch = [...pending].slice(0, 60);
-      batch.forEach((b) => pending.delete(b));
-      try {
-        const res = await translateTexts({ data: { lang: forLang as "FR" | "ES", texts: batch } });
-        if (forLang === lang && res.ok) {
-          Object.assign(cache, res.map);
-          saveCache(lang, cache);
-          apply(document.body);
-        }
-      } catch {
-        /* keep English */
-      } finally {
-        inflight = false;
-        if (pending.size) schedule();
-      }
-    };
-
-    const schedule = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(flush, 250);
-    };
-
-    let raf = 0;
-    const observer = new MutationObserver(() => {
-      if (writing) return;
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => apply(document.body));
-    });
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: [...ATTRS],
-    });
-
-    const onLang = () => {
-      lang = getLang();
-      cache = loadCache(lang);
-      pending.clear();
-      document.documentElement.lang = lang.toLowerCase();
-      apply(document.body);
-    };
-    window.addEventListener("dp:lang", onLang);
-    window.addEventListener("storage", onLang);
-    onLang();
+    const list = lang === "FR" ? import("@/lib/translations/fr") : import("@/lib/translations/es");
+    list
+      .then(({ words }) => !stopped && start(words))
+      .catch(() => {
+        /* The words did not load: the page stays in English. */
+      })
+      .finally(() => root.classList.remove(LOADING_CLASS));
 
     return () => {
-      observer.disconnect();
-      window.removeEventListener("dp:lang", onLang);
-      window.removeEventListener("storage", onLang);
-      window.clearTimeout(timer);
+      stopped = true;
+      observer?.disconnect();
     };
   }, []);
   return null;

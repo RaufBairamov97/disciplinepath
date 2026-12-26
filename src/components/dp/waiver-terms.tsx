@@ -1,12 +1,13 @@
 import * as React from "react";
 import { MAIN_BUTTON, Tick } from "@/components/dp/plain";
 import { WAIVER_VERSION } from "@/lib/dp-types";
+import { dateLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** The words people agree to. Change WAIVER_VERSION when they change. */
 export function WaiverText({ className }: { className?: string }) {
   return (
-    <div className={cn("space-y-5 text-neutral-700", className)}>
+    <div className={cn("space-y-5 text-neutral-700", className)} translate="no">
       <Section title="Training can hurt you">
         Physical training carries inherent risk of injury, including muscle strain, joint injury and
         cardiovascular events. By signing, you confirm you understand and voluntarily accept those
@@ -64,6 +65,11 @@ export function WaiverTerms({ onAgree }: { onAgree: () => void }) {
   return (
     <>
       <h1 className="dp-wide mt-6 text-3xl xl:text-4xl">What you agree to</h1>
+      {dateLocale() && (
+        <p className="mt-4 rounded-2xl bg-neutral-100 p-4 font-semibold">
+          This text is in English because it is the one you sign.
+        </p>
+      )}
       <WaiverText className="mt-6" />
 
       <div className="mt-6 border-t border-neutral-200 pt-4">

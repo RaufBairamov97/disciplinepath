@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { BillingSync } from "@/hooks/use-billing";
 import { CoachTargetsSync } from "@/lib/use-coach-plan";
 import { PageTranslator } from "@/components/dp/page-translator";
+import { PushSync } from "@/components/dp/notifications";
 import { ThemeProvider } from "@/lib/theme";
 import { AuthProvider } from "@/lib/auth-context";
 import { DPErrorBoundary } from "@/components/dp/error-boundary";
@@ -94,6 +95,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "DP pairs structured coaching, macro targets and weekly check-ins with a discipline engine.",
       },
       { name: "author", content: "DP" },
+      { name: "theme-color", content: "#000000" },
       { property: "og:title", content: "DP — Discipline Coaching Platform" },
       {
         property: "og:description",
@@ -112,6 +114,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   shellComponent: RootShell,
@@ -120,11 +124,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+/** In French or Spanish, waits for the words so the page never shows in English first. */
+const HIDE_WHILE_TRANSLATING = `try{var l=JSON.parse(localStorage.getItem("dp_settings_v1")||"{}").language;if(l==="FR"||l==="ES"){var c=document.documentElement.classList;c.add("dp-translating");setTimeout(function(){c.remove("dp-translating")},3000)}}catch(e){}`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="light">
+    <html lang="en" className="light" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: HIDE_WHILE_TRANSLATING }} />
       </head>
       <body>
         {children}
@@ -150,6 +158,7 @@ function RootComponent() {
             <CoachTargetsSync />
             <Toaster position="top-center" />
             <PageTranslator />
+            <PushSync />
           </DPProvider>
         </AuthProvider>
       </ThemeProvider>

@@ -3,17 +3,18 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import { Notifications } from "@/components/dp/notifications";
 import { AppShell } from "@/components/dp/app-shell";
+import { ROW, Row } from "@/components/dp/settings-row";
 import { EditDialog } from "@/components/dp/plan-parts";
 import { Choice, PlainField, SOFT_BUTTON } from "@/components/dp/plain";
 import { useBilling } from "@/hooks/use-billing";
 import { supabase } from "@/integrations/supabase/client";
 import { isTrial, trialDaysLeft } from "@/lib/dp-access";
 import { useDP } from "@/lib/dp-store";
-import { ON_LOVABLE } from "@/lib/host";
 import { getLang, setLang, type Lang } from "@/lib/i18n";
-import { enablePush, pushIsConfigured } from "@/lib/push-client";
 import { createStripePortal } from "@/lib/stripe.functions";
+import { dateLocale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings")({
   staticData: { sitemap: false },
@@ -28,12 +29,6 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
-const REMINDERS: Record<string, string> = {
-  unsupported: "This browser can't show reminders.",
-  "open-in-new-tab": "Open DP in its own browser tab, then try again.",
-  denied: "Your browser blocks notifications. Allow them for this site, then try again.",
-};
-
 const LANGUAGES: { code: Lang; name: string }[] = [
   { code: "EN", name: "English" },
   { code: "FR", name: "Français" },
@@ -45,12 +40,6 @@ function SettingsPage() {
   const navigate = useNavigate();
   const [editing, setEditing] = React.useState<"name" | "password" | null>(null);
   const hasAccount = Boolean(state.user) && state.user?.provider !== "demo";
-
-  const reminders = async () => {
-    const { status } = await enablePush();
-    if (status === "registered") toast.success("Reminders are on.");
-    else toast.error(REMINDERS[status] ?? "Reminders could not be turned on. Please try again.");
-  };
 
   return (
     <AppShell>
@@ -66,9 +55,7 @@ function SettingsPage() {
               <Row name="Password" value="Change" onClick={() => setEditing("password")} />
             </>
           )}
-          {pushIsConfigured() && (
-            <Row name="Reminders" value="Turn on" onClick={() => void reminders()} />
-          )}
+          {hasAccount && <Notifications />}
           <li className="border-b border-border">
             <Link to="/privacy" className={ROW}>
               <span className="flex-1 font-bold">My data</span>
@@ -78,7 +65,7 @@ function SettingsPage() {
           </li>
         </ul>
 
-        {ON_LOVABLE && <Language />}
+        <Language />
 
         <button
           type="button"
@@ -97,39 +84,8 @@ function SettingsPage() {
   );
 }
 
-const ROW =
-  "flex min-h-16 w-full items-center gap-3 py-3 text-left text-lg focus-visible:outline-2 focus-visible:outline-foreground";
-
-function Row({
-  name,
-  value,
-  onClick,
-}: {
-  name: string;
-  value: string | undefined;
-  onClick?: () => void;
-}) {
-  const inside = (
-    <>
-      <span className="flex-1 font-bold">{name}</span>
-      <span className="min-w-0 truncate text-muted-foreground">{value}</span>
-    </>
-  );
-  return (
-    <li className="border-b border-border">
-      {onClick ? (
-        <button type="button" className={ROW} onClick={onClick}>
-          {inside}
-          <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-        </button>
-      ) : (
-        <div className={ROW}>{inside}</div>
-      )}
-    </li>
-  );
-}
-
-const day = (at: string) => new Date(at).toLocaleDateString([], { month: "long", day: "numeric" });
+const day = (at: string) =>
+  new Date(at).toLocaleDateString(dateLocale(), { month: "long", day: "numeric" });
 
 function PlanCard() {
   const { payment } = useDP().state.client;

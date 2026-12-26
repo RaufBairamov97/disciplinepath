@@ -13,6 +13,7 @@ import { useDP } from "@/lib/dp-store";
 import { DEFAULT_CHOICE, readJoinChoice } from "@/lib/join-choice";
 import { BOOKING_MIN, COACHING_MIN, PLAN_AMOUNTS, PLANS } from "@/lib/plans";
 import { changeStripePlan, createStripeCheckout, createStripePortal } from "@/lib/stripe.functions";
+import { dateLocale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/subscribe")({
   staticData: { sitemap: false },
@@ -46,7 +47,7 @@ export const Route = createFileRoute("/subscribe")({
 });
 
 const day = (at: string | number) =>
-  new Date(at).toLocaleDateString([], { month: "long", day: "numeric" });
+  new Date(at).toLocaleDateString(dateLocale(), { month: "long", day: "numeric" });
 
 function SubscribePage() {
   const { ready, authReady, state } = useDP();

@@ -136,7 +136,9 @@ function CoachHome() {
                         {client.name.slice(0, 1)}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{client.name}</span>
+                        <span translate="no" className="block truncate font-semibold">
+                          {client.name}
+                        </span>
                         <span className="block text-sm text-muted-foreground">
                           {client.monthlyAmount ? `$${client.monthlyAmount} a month` : "No plan"}
                         </span>

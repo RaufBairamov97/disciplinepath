@@ -1,132 +1,109 @@
 /**
  * POST /api/public/cron/daily-reminders
  *
- * Scheduled job: sends one daily workout reminder / motivational call-to-action
- * per registered device, tailored to the user's recent activity pattern.
+ * Runs once a day (netlify/functions/daily-reminders.mts). Reminds people of
+ * today's workout: only on a training day, only when it is not done yet, and
+ * only while they still open the app. Rest days stay quiet.
  *
- * Caller authentication: a shared secret in the `x-cron-secret` header
- * (LOVABLE_CRON_SECRET). The route is public only in the routing sense — an
- * unsigned request is rejected before any data is read.
+ * The caller must send our own secret in `x-cron-secret`.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { AppError } from "@/lib/api/app-error";
 import { withApi } from "@/lib/api/handler.server";
 import { serviceClient } from "@/lib/api/supabase.server";
 import { logger } from "@/lib/api/logger.server";
-import { sendPush, pushConfigured } from "@/lib/api/push.server";
+import { isCronSecret, sendAll, type Outgoing } from "@/lib/api/push.server";
+import { readWorkouts, workoutsInWeek } from "@/lib/coach-plan";
+import { ASSESSMENT_COLUMNS, toOnboarding, type AssessmentRow } from "@/lib/assessment-row";
 import { dayKey, daysBetween } from "@/lib/gamification";
+import { COACHING_MIN } from "@/lib/plans";
+import { nextSession } from "@/lib/training-week";
 
-type Reminder = { title: string; body: string };
-
-function reminderFor(input: {
-  lastActiveDate: string | null;
-  currentStreak: number;
-  today: string;
-  quote: string | null;
-}): Reminder | null {
-  const { lastActiveDate, currentStreak, today, quote } = input;
-  const gap = lastActiveDate ? daysBetween(lastActiveDate, today) : Number.POSITIVE_INFINITY;
-
-  // Already trained today — no nagging.
-  if (gap === 0) return null;
-
-  if (gap === 1 && currentStreak > 0) {
-    return {
-      title: `${currentStreak}-day streak on the line`,
-      body: quote ?? "One session keeps it alive. Show up, sign in, get to work.",
-    };
-  }
-  if (gap <= 3) {
-    return {
-      title: "Today counts",
-      body: quote ?? "Your session is ready. Discipline beats motivation.",
-    };
-  }
-  return {
-    title: "Restart the streak",
-    body: quote ?? "No guilt, just the next rep. Open DP and log one session.",
-  };
-}
+/** After this many quiet days we stop asking. */
+const GIVE_UP_AFTER = 14;
+const PEOPLE_AT_ONCE = 100;
 
 export const Route = createFileRoute("/api/public/cron/daily-reminders")({
   staticData: { sitemap: false },
   server: {
     handlers: {
       POST: withApi(async ({ request }) => {
-        const secret = process.env["DP_CRON_SECRET"] ?? process.env["LOVABLE_CRON_SECRET"];
-        if (!secret) throw AppError.internal("Reminder job is not configured");
-        if (request.headers.get("x-cron-secret") !== secret) {
+        if (!isCronSecret(request.headers.get("x-cron-secret"))) {
           throw AppError.unauthorized("Invalid cron secret");
         }
-
         const supabase = serviceClient();
-        const today = dayKey();
-
-        const { data: quoteRow } = await supabase
-          .from("motivational_quotes")
-          .select("quote_text")
-          .eq("is_active", true)
-          .limit(1)
-          .maybeSingle();
-        const quote = quoteRow?.quote_text ?? null;
+        const now = new Date();
+        const today = dayKey(now);
 
         const { data: devices, error } = await supabase
           .from("push_tokens")
-          .select("token, user_id")
+          .select("id, token, user_id, last_seen_at")
           .eq("is_active", true)
           .limit(2000);
-        if (error) throw AppError.internal(error.message);
+        if (error) throw AppError.internal("Could not read the devices");
 
-        const userIds = [...new Set((devices ?? []).map((d) => d.user_id))];
-        const { data: profiles } = await supabase
-          .from("user_profiles")
-          .select("user_id, current_streak, last_active_date")
-          .in("user_id", userIds.length ? userIds : ["00000000-0000-0000-0000-000000000000"]);
-
-        const byUser = new Map((profiles ?? []).map((p) => [p.user_id, p]));
-        let sent = 0;
-        let skipped = 0;
-        let failed = 0;
-        const staleTokens: string[] = [];
-
-        for (const device of devices ?? []) {
-          const profile = byUser.get(device.user_id);
-          const reminder = reminderFor({
-            lastActiveDate: profile?.last_active_date ?? null,
-            currentStreak: profile?.current_streak ?? 0,
-            today,
-            quote,
-          });
-          if (!reminder) {
-            skipped += 1;
-            continue;
+        const outgoing: Outgoing[] = [];
+        const people = [...new Set(devices.map((device) => device.user_id))];
+        for (let i = 0; i < people.length; i += PEOPLE_AT_ONCE) {
+          const some = people.slice(i, i + PEOPLE_AT_ONCE);
+          const [members, answers, plans, profiles] = await Promise.all([
+            supabase
+              .from("member_plans")
+              .select("user_id, monthly_amount, valid_until")
+              .in("user_id", some),
+            supabase
+              .from("assessments")
+              .select(`user_id, ${ASSESSMENT_COLUMNS}`)
+              .in("user_id", some),
+            supabase.from("client_plans").select("client_id, workout_plan").in("client_id", some),
+            supabase
+              .from("user_profiles")
+              .select("user_id, current_streak, last_active_date")
+              .in("user_id", some),
+          ]);
+          if (members.error || answers.error || plans.error || profiles.error) {
+            throw AppError.internal("Could not read the plans");
           }
 
-          const result = await sendPush({
-            token: device.token,
-            title: reminder.title,
-            body: reminder.body,
-            data: { path: "/dashboard" },
-          });
-          if (result.status === "sent") sent += 1;
-          else if (result.status === "stale") staleTokens.push(device.token);
-          else if (result.status === "failed") failed += 1;
-          else skipped += 1;
+          for (const { user_id, ...answer } of answers.data) {
+            const member = members.data.find((row) => row.user_id === user_id);
+            if (!member || (member.valid_until && new Date(member.valid_until) < now)) continue;
+
+            const saved = plans.data.find((row) => row.client_id === user_id)?.workout_plan;
+            const { sessions } = workoutsInWeek(
+              readWorkouts(member.monthly_amount >= COACHING_MIN ? saved : null),
+              toOnboarding(answer as AssessmentRow),
+              0,
+              now,
+            );
+            const next = nextSession(sessions, now);
+            if (!next?.today) continue;
+
+            const mine = devices.filter((device) => device.user_id === user_id);
+            const profile = profiles.data.find((row) => row.user_id === user_id);
+            const trained = profile?.last_active_date;
+            if (trained && daysBetween(trained, today) <= 0) continue;
+            const lastSign = [
+              trained,
+              ...mine.map((device) => dayKey(new Date(device.last_seen_at))),
+            ]
+              .filter((day): day is string => Boolean(day))
+              .sort()
+              .at(-1);
+            if (!lastSign || daysBetween(lastSign, today) > GIVE_UP_AFTER) continue;
+
+            const onStreak = trained && daysBetween(trained, today) === 1;
+            const message = {
+              kind: "train",
+              workout: next.session.title,
+              minutes: next.session.minutes,
+              streak: onStreak ? (profile?.current_streak ?? 0) : 0,
+            } as const;
+            outgoing.push(...mine.map(({ id, token }) => ({ id, token, message })));
+          }
         }
 
-        if (staleTokens.length) {
-          await supabase.from("push_tokens").update({ is_active: false }).in("token", staleTokens);
-        }
-
-        const summary = {
-          date: today,
-          devices: devices?.length ?? 0,
-          sent,
-          skipped,
-          failed,
-          deactivated: staleTokens.length,
-          pushConfigured: pushConfigured(),
-        };
+        const summary = { date: today, devices: devices.length, ...(await sendAll(outgoing)) };
         logger.info("cron.daily_reminders", summary);
         return summary;
       }),

@@ -7,7 +7,13 @@ import { SignInHelp } from "@/components/dp/signin-help";
 import { useDP } from "@/lib/dp-store";
 import { hasAccess } from "@/lib/dp-access";
 import { supabase } from "@/integrations/supabase/client";
-import { SOCIAL_LOGINS, socialLogin, type SocialProvider } from "@/lib/social-login";
+import { ON_LOVABLE } from "@/lib/host";
+import {
+  socialLogin,
+  socialLoginFailed,
+  useSocialLogins,
+  type SocialProvider,
+} from "@/lib/social-login";
 import { emailSchema, firstIssue, nameSchema, passwordSchema } from "@/lib/dp-validation";
 
 export const Route = createFileRoute("/auth")({
@@ -35,6 +41,7 @@ function AuthPage() {
   const { state, ready, authReady } = useDP();
   const navigate = useNavigate();
   const { redirect } = Route.useSearch();
+  const socialLogins = useSocialLogins();
   const toResults = redirect === "demo";
   const returnUrl = () =>
     `${window.location.origin}/auth${redirect ? `?redirect=${redirect}` : ""}`;
@@ -55,6 +62,11 @@ function AuthPage() {
     if (state.user.role === "coach") navigate({ to: "/coach" });
     else navigate({ to: toResults ? "/demo" : nextStep() });
   }, [ready, authReady, state.user, navigate, nextStep, toResults]);
+
+  // Read before Supabase clears the address.
+  React.useEffect(() => {
+    if (socialLoginFailed()) toast.error("Sign-in failed", { description: "Please try again." });
+  }, []);
 
   // Real accounts: credentials go to the backend auth service. Coach access is
   // never inferred from the email address.
@@ -94,7 +106,11 @@ function AuthPage() {
 
   const social = async (provider: SocialProvider) => {
     setBusy(provider);
-    const result = await socialLogin(provider, redirect ? returnUrl() : window.location.origin);
+    const result = await socialLogin(
+      provider,
+      // This page sends each person on to the right place.
+      redirect || !ON_LOVABLE ? returnUrl() : window.location.origin,
+    );
     if (result.error) {
       setBusy(null);
       toast.error("Sign-in failed", { description: String(result.error) });
@@ -146,19 +162,25 @@ function AuthPage() {
           )}
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          {SOCIAL_LOGINS.map((provider) => (
-            <button
-              key={provider}
-              type="button"
-              className={SOFT_BUTTON}
-              disabled={busy !== null}
-              onClick={() => void social(provider)}
-            >
-              {busy === provider ? "Opening…" : provider === "google" ? "Google" : "Apple"}
-            </button>
-          ))}
-        </div>
+        {socialLogins.length > 0 && (
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            {socialLogins.map((provider) => (
+              <button
+                key={provider}
+                type="button"
+                className={SOFT_BUTTON}
+                disabled={busy !== null}
+                onClick={() => void social(provider)}
+              >
+                {busy === provider
+                  ? "Opening…"
+                  : provider === "google"
+                    ? "Continue with Google"
+                    : "Continue with Apple"}
+              </button>
+            ))}
+          </div>
+        )}
 
         <p className="mt-6 text-center">
           {joining ? "Have an account?" : "New here?"}{" "}
