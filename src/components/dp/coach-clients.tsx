@@ -20,6 +20,7 @@ import { ClientProgressCharts } from "@/components/dp/client-progress-charts";
 import { CoachPlanEditor } from "@/components/dp/coach-plan-editor";
 import { apiClient } from "@/lib/api/client";
 import { PLAN_AMOUNTS } from "@/lib/plans";
+import { formatHeight, formatWeight } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 type ClientNote = {
@@ -291,13 +292,13 @@ export function CoachClients() {
                 <InfoRow label="Age" value={selected.age != null ? String(selected.age) : null} />
                 <InfoRow
                   label="Height"
-                  value={selected.heightCm != null ? `${selected.heightCm} cm` : null}
+                  value={selected.heightCm != null ? formatHeight(selected.heightCm) : null}
                 />
                 <InfoRow
                   label="Weight"
                   value={
                     selected.currentWeightKg != null
-                      ? `${selected.currentWeightKg} kg${selected.targetWeightKg != null ? ` → ${selected.targetWeightKg} kg` : ""}`
+                      ? `${formatWeight(selected.currentWeightKg)}${selected.targetWeightKg != null ? ` → ${formatWeight(selected.targetWeightKg)}` : ""}`
                       : null
                   }
                 />

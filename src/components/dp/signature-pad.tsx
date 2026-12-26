@@ -2,6 +2,9 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { isSafeSignature } from "@/lib/dp-validation";
 
+/** The pad is always light, whatever theme people picked. */
+const INK = "#000000";
+
 /**
  * Pointer-based signature pad.
  * - Works with mouse, stylus and touch (pointer events + touchAction: none) on
@@ -28,7 +31,7 @@ export function SignaturePad({
     ctx.lineWidth = 2.4;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "#f5f5f5";
+    ctx.strokeStyle = INK;
   }, []);
 
   const redraw = React.useCallback(() => {
@@ -123,7 +126,7 @@ export function SignaturePad({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = "#f5f5f5";
+    ctx.fillStyle = INK;
     ctx.font = "italic 34px Georgia, serif";
     ctx.textBaseline = "middle";
     ctx.fillText(name.slice(0, 40), 24, height / 2);
@@ -133,7 +136,7 @@ export function SignaturePad({
 
   return (
     <div className="space-y-2">
-      <div className="relative border border-input bg-background" style={{ height }}>
+      <div className="relative overflow-hidden rounded-2xl bg-neutral-100" style={{ height }}>
         <canvas
           ref={canvasRef}
           style={{ height, width: "100%", touchAction: "none" }}
@@ -147,20 +150,20 @@ export function SignaturePad({
           onPointerLeave={end}
         />
         {!hasInk && (
-          <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-muted-foreground">
-            Sign here with your finger, stylus or mouse
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-neutral-600">
+            Sign here
           </p>
         )}
-        <div className="pointer-events-none absolute bottom-3 left-4 right-4 border-b border-dashed border-border" />
+        <div className="pointer-events-none absolute bottom-3 left-4 right-4 border-b border-dashed border-neutral-400" />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-600">
         <span role="status" aria-live="polite">
-          {hasInk ? "Signature captured." : "Signature required."}
+          {hasInk ? "Signed" : ""}
         </span>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             className="min-h-11 min-w-11"
             disabled={typedName.trim().length < 2}

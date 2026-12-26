@@ -88,9 +88,9 @@ export const amountSchema = z
 export const onboardingInputSchema = z.object({
   goal: z.string().transform((v) => sanitizeLine(v, 40)),
   sport: z.string().transform((v) => sanitizeLine(v, 60)),
-  age: z.number().int().min(13, { message: "DP is for ages 13 and over." }).max(100),
-  weight: z.number().min(30, { message: "Enter a weight in kg." }).max(400),
-  height: z.number().min(100, { message: "Enter a height in cm." }).max(250),
+  age: z.number().int().min(18, { message: "You need to be 18 or older." }).max(100),
+  weight: z.number().min(30, { message: "Check your weight." }).max(400),
+  height: z.number().min(100, { message: "Check your height." }).max(250),
   activityLevel: z.string().transform((v) => sanitizeLine(v, 30)),
   sleepHours: z.number().min(3).max(12),
   bodyType: z.string().transform((v) => sanitizeLine(v, 30)),
@@ -103,7 +103,7 @@ export const onboardingInputSchema = z.object({
 });
 
 export const checkInInputSchema = z.object({
-  weight: z.number().min(30, { message: "Enter a weight between 30 and 400 kg." }).max(400),
+  weight: z.number().min(30, { message: "Enter a weight between 66 and 880 lb." }).max(400),
   energy: z.number().int().min(1).max(10),
   hunger: z.number().int().min(1).max(10),
   recovery: z.number().int().min(1).max(10),

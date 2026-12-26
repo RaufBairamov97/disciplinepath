@@ -25,6 +25,9 @@ export const GOALS = [
   { label: "Get fit", goal: "health" },
 ] as const;
 
+/** Everything people can train for. */
+export type JoinFocus = (typeof SPORTS)[number] | (typeof GOALS)[number]["label"];
+
 export const TRAINING_DAYS = [3, 4, 5] as const;
 
 const choiceSchema = z.object({
@@ -73,10 +76,14 @@ export function clearJoinChoice() {
 
 /** The questionnaire answers that this choice already covers. */
 export function assessmentFrom(choice: JoinChoice) {
-  const goal = GOALS.find((g) => g.label === choice.focus);
+  return { ...goalFrom(choice.focus), days: `${choice.days} days` };
+}
+
+/** Turns what people picked into the goal and sport the workout builder uses. */
+export function goalFrom(focus: string) {
+  const goal = GOALS.find((g) => g.label === focus);
   return {
     goal: goal ? goal.goal : "performance",
-    sport: goal ? "General fitness" : choice.focus,
-    days: `${choice.days} days`,
+    sport: goal ? "General fitness" : focus,
   };
 }

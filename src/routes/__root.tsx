@@ -120,7 +120,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="light">
       <head>
         <HeadContent />
       </head>
@@ -137,14 +137,14 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider defaultTheme="light">
         <AuthProvider>
           <DPProvider>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <DPErrorBoundary label="DP hit an unexpected error">
               <Outlet />
             </DPErrorBoundary>
-            <Toaster />
+            <Toaster position="top-center" />
             <PageTranslator />
           </DPProvider>
         </AuthProvider>

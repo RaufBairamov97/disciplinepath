@@ -1,6 +1,8 @@
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { ratingLabel } from "@/lib/ratings";
+import { formatWeight } from "@/lib/units";
 import { AssessmentWizard } from "@/components/dp/assessment-wizard";
 import { Activity, Apple, CalendarCheck, Dumbbell, MessageSquare, Pill } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -376,14 +378,18 @@ function Dashboard() {
             <div className="mt-3 space-y-3">
               <div className="flex items-baseline gap-2">
                 <Activity className="h-4 w-4 text-muted-foreground" />
-                <span className="dp-display text-2xl font-black">{c.checkins[0]?.weight} kg</span>
+                <span className="dp-display text-2xl font-black">
+                  {formatWeight(c.checkins[0]?.weight ?? 0)}
+                </span>
                 <span className="text-xs text-muted-foreground">on {c.checkins[0]?.date}</span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 {(["energy", "hunger", "recovery"] as const).map((k) => (
                   <div key={k} className="border border-border p-2">
                     <p className="dp-kicker">{k}</p>
-                    <p className="dp-display text-lg font-black">{c.checkins[0]?.[k]}/10</p>
+                    <p className="dp-display text-lg font-black">
+                      {ratingLabel(c.checkins[0]?.[k] ?? 0)}
+                    </p>
                   </div>
                 ))}
               </div>

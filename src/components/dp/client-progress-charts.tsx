@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { kgToLb } from "@/lib/units";
 
 const RANGES = [7, 30, 90] as const;
 const tick = { fill: "var(--muted-foreground)", fontSize: 11 };
@@ -53,7 +54,7 @@ export function ClientProgressCharts({
 
   const rows = (q.data ?? []).map((r) => ({
     day: r.day.slice(5),
-    weight: r.weight == null ? null : Number(r.weight),
+    weight: r.weight == null ? null : kgToLb(Number(r.weight)),
     rating: r.checkin_rating == null ? null : Number(r.checkin_rating),
     workouts: r.workouts_completed,
     adherence:
@@ -88,7 +89,7 @@ export function ClientProgressCharts({
         </p>
       ) : (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Chart title="Weight (kg)">
+          <Chart title="Weight (lb)">
             <LineChart data={rows}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
               <XAxis dataKey="day" tick={tick} />

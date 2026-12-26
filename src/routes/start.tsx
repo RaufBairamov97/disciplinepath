@@ -1,13 +1,12 @@
 import * as React from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import basketball from "@/assets/opening/basketball.jpg";
 import football from "@/assets/opening/football.jpg";
 import running from "@/assets/opening/running.jpg";
 import soccer from "@/assets/opening/soccer.jpg";
 import swimming from "@/assets/opening/swimming.jpg";
 import tennis from "@/assets/opening/tennis.jpg";
-import { Choice, MAIN_BUTTON, SplitScreen } from "@/components/dp/plain";
+import { Choice, MAIN_BUTTON, SplitScreen, StepTop } from "@/components/dp/plain";
 import { PlanPicker } from "@/components/dp/plan-picker";
 import { useDP } from "@/lib/dp-store";
 import { WEEK_DAYS } from "@/lib/dp-workouts";
@@ -96,29 +95,13 @@ function StartPage() {
 
   return (
     <SplitScreen>
-      <div className="flex items-center gap-4">
-        <Link
-          to={previous ? "/start" : "/"}
-          search={previous ? { step: previous } : {}}
-          aria-label="Back"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-100 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-black"
-        >
-          <ChevronLeft className="size-5" />
-        </Link>
-        <div
-          role="progressbar"
-          aria-label="Joining"
-          aria-valuemin={1}
-          aria-valuemax={STEPS.length}
-          aria-valuenow={index + 1}
-          className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-100"
-        >
-          <div
-            className="h-full rounded-full bg-black transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${((index + 1) / STEPS.length) * 100}%` }}
-          />
-        </div>
-      </div>
+      <StepTop
+        step={index + 1}
+        steps={STEPS.length}
+        onBack={() =>
+          previous ? navigate({ to: "/start", search: { step: previous } }) : navigate({ to: "/" })
+        }
+      />
 
       <div className="flex flex-1 flex-col pt-6 lg:justify-center">
         {step === "sport" && (

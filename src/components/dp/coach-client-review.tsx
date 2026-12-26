@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCheckIns, useReviewCheckIn, type SharedCheckIn } from "@/lib/coaching";
 import { supabase } from "@/integrations/supabase/client";
+import { ratingLabel } from "@/lib/ratings";
+import { formatWeight } from "@/lib/units";
 
 export function ClientHealth({ clientId, clientName }: { clientId: string; clientName: string }) {
   const health = useQuery({
@@ -29,12 +31,12 @@ export function ClientHealth({ clientId, clientName }: { clientId: string; clien
   const h = health.data;
   const rows = h
     ? [
-        { label: "Injuries", value: h.injuries },
+        { label: "In their words", value: h.injuries },
         { label: "Joints", value: h.joint_issues.join(", ") },
-        { label: "Fractures", value: h.fractures },
+        { label: "Broken bones", value: h.fractures },
         { label: "Asthma", value: h.asthma },
         { label: "Medication", value: h.medication },
-        { label: "Other", value: h.other_conditions },
+        { label: "Answers", value: h.other_conditions },
       ]
     : [];
 
@@ -107,14 +109,15 @@ function CheckInReview({ checkIn, clientId }: { checkIn: SharedCheckIn; clientId
     <li className="border border-border bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">
-          {checkIn.day} · {checkIn.weight} kg
+          {checkIn.day} · {formatWeight(checkIn.weight)}
         </p>
         <Badge variant={checkIn.reviewed_at ? "secondary" : "default"}>
           {checkIn.reviewed_at ? "Reviewed" : "To review"}
         </Badge>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Energy {checkIn.energy}/10 · Hunger {checkIn.hunger}/10 · Recovery {checkIn.recovery}/10
+        Energy {ratingLabel(checkIn.energy)} · Hunger {ratingLabel(checkIn.hunger)} · Recovery{" "}
+        {ratingLabel(checkIn.recovery)}
       </p>
       {checkIn.notes && <p className="mt-3 whitespace-pre-line text-sm">{checkIn.notes}</p>}
       {checkIn.photoUrls.length > 0 && (

@@ -1,7 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { MAIN_BUTTON, SOFT_BUTTON } from "@/components/dp/plain";
 import { SportsWall } from "@/components/dp/sports-wall";
 import { useDP } from "@/lib/dp-store";
+import { DEFAULT_CHOICE, readJoinChoice, saveJoinChoice, type JoinFocus } from "@/lib/join-choice";
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
@@ -24,11 +25,17 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   const { state } = useDP();
+  const navigate = useNavigate();
+  // A photo opens the joining page with that sport already picked.
+  const pick = (focus: JoinFocus) => {
+    saveJoinChoice({ ...DEFAULT_CHOICE, ...readJoinChoice(), focus, startTrial: false });
+    navigate({ to: "/start" });
+  };
   const home = state.user?.role === "coach" ? ("/coach" as const) : ("/dashboard" as const);
 
   return (
     <main className="flex h-dvh min-h-[36rem] flex-col bg-white text-black lg:grid lg:grid-cols-[1.7fr_1fr]">
-      <SportsWall className="min-h-0 flex-1 lg:h-full" />
+      <SportsWall className="min-h-0 flex-1 lg:h-full" onPick={state.user ? undefined : pick} />
 
       <div className="flex flex-col px-6 pb-4 pt-5 lg:justify-center lg:px-12 lg:py-10 xl:px-16">
         <h1 className="dp-wide mb-4 text-3xl lg:mb-10 lg:text-[clamp(2.5rem,3.6vw,4rem)]">

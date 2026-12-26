@@ -76,8 +76,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         className={cn(
           "flex min-h-11 items-center px-3 py-2 text-sm font-medium transition-colors",
           pathname === n.to
-            ? "border-b-2 border-foreground text-foreground"
-            : "border-b-2 border-transparent text-muted-foreground hover:text-foreground",
+            ? "border-b-2 border-gold text-gold"
+            : "border-b-2 border-transparent text-neutral-300 hover:text-white",
         )}
       >
         {t(n.label)}
@@ -109,25 +109,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-40 bg-black text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link to="/dashboard" className="flex items-center gap-2">
-            <DPMark />
-            <span className="dp-display text-sm font-black uppercase tracking-[0.2em]">
-              {isCoach ? "DP Coach" : "DP"}
-            </span>
+            <span className="dp-wide text-2xl uppercase text-gold">Discipline</span>
+            {isCoach && <span className="text-sm text-white">{t("Coach")}</span>}
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">{links()}</nav>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">
-              {state.user?.name}
-            </span>
+            <span className="hidden text-xs text-neutral-300 lg:inline">{state.user?.name}</span>
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11"
+              className="h-11 w-11 hover:bg-white/10 hover:text-white"
               aria-label={t("Settings")}
               onClick={() => navigate({ to: "/settings" })}
             >
@@ -136,7 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button
               variant="ghost"
               size="sm"
-              className="min-h-11 px-2.5 sm:px-3"
+              className="min-h-11 px-2.5 hover:bg-white/10 hover:text-white sm:px-3"
               aria-label={t("Log out")}
               onClick={() => {
                 signOut();
@@ -149,9 +145,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Sheet>
               <SheetTrigger asChild>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
-                  className="h-11 w-11 md:hidden"
+                  className="h-11 w-11 hover:bg-white/10 hover:text-white md:hidden"
                   aria-label={t("Open menu")}
                 >
                   <Menu className="h-4 w-4" />

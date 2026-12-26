@@ -598,11 +598,11 @@ export function buildPlan(o: Onboarding | null): Session[] {
 export function medicalFlags(o: Onboarding | null): string[] {
   if (!o) return [];
   const out: string[] = [];
-  if (o.jointIssues?.length) out.push(`Joint care: ${o.jointIssues.join(", ")}`);
-  if (o.injuries?.trim()) out.push("Injury history logged");
-  if (o.fractures?.trim()) out.push("Fracture history logged");
-  if (o.asthma?.trim() && !/^no(ne)?$/i.test(o.asthma)) out.push("Asthma protocol active");
-  if (o.medication?.trim() && !/^no(ne)?$/i.test(o.medication)) out.push("Medication on file");
-  if ((o.sleepHours ?? 7) < 6) out.push("Low sleep — recovery adjusted");
+  if (o.jointIssues?.length) out.push(`Take care: ${o.jointIssues.join(", ")}`);
+  if (o.injuries?.trim()) out.push("Your notes on pain");
+  if (o.fractures?.trim()) out.push("Broken bones");
+  if (o.asthma?.trim() && !/^no(ne)?$/i.test(o.asthma)) out.push("Asthma");
+  if (o.medication?.trim() && !/^no(ne)?$/i.test(o.medication)) out.push("Medication");
+  if ((o.sleepHours ?? 7) < 6) out.push("Short sleep");
   return out;
 }

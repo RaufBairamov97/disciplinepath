@@ -11,59 +11,93 @@ import soccer from "@/assets/opening/soccer.jpg";
 import squat from "@/assets/opening/squat.jpg";
 import swimming from "@/assets/opening/swimming.jpg";
 import tennis from "@/assets/opening/tennis.jpg";
+import type { JoinFocus } from "@/lib/join-choice";
 import { cn } from "@/lib/utils";
 
-type Sport = { name: string; photo: string };
+/** `focus` is what a tap picks on the joining page. */
+type Sport = { name: string; photo: string; focus: JoinFocus };
 
 const ROWS: Sport[][] = [
   [
-    { name: "Tennis", photo: tennis },
-    { name: "Fitness", photo: squat },
-    { name: "Basketball", photo: basketball },
-    { name: "Swimming", photo: swimming },
-    { name: "Strength", photo: press },
+    { name: "Tennis", photo: tennis, focus: "Tennis" },
+    { name: "Fitness", photo: squat, focus: "Get fit" },
+    { name: "Basketball", photo: basketball, focus: "Basketball" },
+    { name: "Swimming", photo: swimming, focus: "Swimming" },
+    { name: "Strength", photo: press, focus: "Build muscle" },
   ],
   [
-    { name: "Football", photo: football },
-    { name: "Soccer", photo: soccer },
-    { name: "Mobility", photo: lunge },
-    { name: "Running", photo: running },
-    { name: "Cycling", photo: bike },
-    { name: "Muscle", photo: pull },
+    { name: "Football", photo: football, focus: "Football" },
+    { name: "Soccer", photo: soccer, focus: "Soccer" },
+    { name: "Mobility", photo: lunge, focus: "Get fit" },
+    { name: "Running", photo: running, focus: "Running" },
+    { name: "Cardio", photo: bike, focus: "Lose fat" },
+    { name: "Muscle", photo: pull, focus: "Build muscle" },
   ],
 ];
 
-function SportTile({ sport }: { sport: Sport }) {
+const TILE =
+  "relative mr-2 aspect-[3/4] h-full shrink-0 overflow-hidden rounded-2xl bg-neutral-900 lg:mr-3 lg:rounded-3xl";
+
+function SportPhoto({ sport }: { sport: Sport }) {
   return (
-    <div className="relative mr-2 aspect-[3/4] h-full shrink-0 overflow-hidden rounded-2xl bg-neutral-900 lg:mr-3 lg:rounded-3xl">
+    <>
       <img src={sport.photo} alt="" loading="lazy" className="h-full w-full object-cover" />
-      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black via-black/80 to-transparent lg:h-24" />
-      <p className="dp-wide absolute bottom-3.5 left-4 text-lg text-white lg:bottom-5 lg:left-5 lg:text-2xl">
+      <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black via-black/80 to-transparent lg:h-24" />
+      <span className="dp-wide absolute bottom-3.5 left-4 text-lg text-white lg:bottom-5 lg:left-5 lg:text-2xl">
         {sport.name}
-      </p>
-    </div>
+      </span>
+    </>
   );
 }
 
-/** Rows of sports that glide past in opposite directions. People can pause them. */
-export function SportsWall({ className }: { className?: string }) {
+/**
+ * Rows of sports that glide past in opposite directions. People can pause them.
+ * With `onPick` the photos are buttons. Without it they are decoration.
+ */
+export function SportsWall({
+  className,
+  onPick,
+}: {
+  className?: string;
+  onPick?: ((focus: JoinFocus) => void) | undefined;
+}) {
   const [paused, setPaused] = React.useState(false);
 
   return (
     <div className={cn("relative overflow-hidden bg-black pt-20 lg:pt-32", className)}>
-      <div className="flex h-full flex-col gap-2 lg:gap-3" aria-hidden>
+      <div className="flex h-full flex-col gap-2 lg:gap-3" aria-hidden={!onPick}>
         {ROWS.map((row, r) => (
           <div
             key={r}
-            className="dp-glide flex min-h-0 w-max flex-1"
+            // Stands still while someone moves through it with a keyboard.
+            className="dp-glide flex min-h-0 w-max flex-1 has-[:focus-visible]:[animation-play-state:paused]!"
             style={{
               animationDirection: r % 2 ? "reverse" : "normal",
               animationPlayState: paused ? "paused" : "running",
             }}
           >
-            {[...row, ...row].map((sport, i) => (
-              <SportTile key={i} sport={sport} />
-            ))}
+            {[...row, ...row].map((sport, i) =>
+              onPick ? (
+                <button
+                  key={i}
+                  type="button"
+                  // The second half repeats the first so the row never ends.
+                  tabIndex={i < row.length ? undefined : -1}
+                  aria-hidden={i >= row.length}
+                  onClick={() => onPick(sport.focus)}
+                  className={cn(
+                    TILE,
+                    "cursor-pointer text-left focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-gold",
+                  )}
+                >
+                  <SportPhoto sport={sport} />
+                </button>
+              ) : (
+                <div key={i} className={TILE}>
+                  <SportPhoto sport={sport} />
+                </div>
+              ),
+            )}
           </div>
         ))}
       </div>

@@ -1,7 +1,5 @@
 -- In-person sessions. Clients on the $125 plan ask for a time and place; the
--- coach confirms or declines.
-
-CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
+-- coach confirms or declines. Two clients can share a session.
 
 CREATE FUNCTION public.has_booking() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
@@ -29,12 +27,14 @@ CREATE TABLE public.session_bookings (
   coach_reply text NOT NULL DEFAULT '' CHECK (char_length(coach_reply) <= 1000),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (ends_at > starts_at AND ends_at <= starts_at + interval '3 hours'),
-  -- A coach cannot confirm two sessions that overlap.
-  CONSTRAINT session_bookings_no_overlap EXCLUDE USING gist
-    (coach_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status = 'confirmed')
+  CHECK (ends_at > starts_at AND ends_at <= starts_at + interval '3 hours')
 );
 CREATE INDEX session_bookings_client_idx ON public.session_bookings (client_id, starts_at DESC);
+CREATE INDEX session_bookings_confirmed_idx ON public.session_bookings (coach_id, starts_at)
+  WHERE status = 'confirmed';
+-- One person cannot take both places in a session.
+CREATE UNIQUE INDEX session_bookings_once_idx ON public.session_bookings (client_id, starts_at)
+  WHERE status IN ('requested', 'confirmed');
 
 REVOKE ALL ON public.session_bookings FROM anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON public.session_bookings TO authenticated;
@@ -85,6 +85,49 @@ $$;
 REVOKE ALL ON FUNCTION public.enforce_booking_limit() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER session_bookings_limit BEFORE INSERT ON public.session_bookings
   FOR EACH ROW EXECUTE FUNCTION public.enforce_booking_limit();
+
+-- A coach has one session at a time, shared by at most two clients.
+CREATE FUNCTION public.enforce_session_places() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+BEGIN
+  IF NEW.status <> 'confirmed' THEN
+    RETURN NEW;
+  END IF;
+  -- One answer at a time per coach, so two sent together cannot both pass.
+  PERFORM pg_advisory_xact_lock(hashtextextended('session_places:' || NEW.coach_id::text, 0));
+  IF EXISTS (
+    SELECT 1 FROM public.session_bookings
+    WHERE coach_id = NEW.coach_id AND status = 'confirmed' AND id <> NEW.id
+      AND tstzrange(starts_at, ends_at) && tstzrange(NEW.starts_at, NEW.ends_at)
+      AND (starts_at, ends_at) <> (NEW.starts_at, NEW.ends_at)
+  ) THEN
+    RAISE EXCEPTION 'coach has another session then' USING ERRCODE = '23P01';
+  END IF;
+  IF (
+    SELECT count(*) FROM public.session_bookings
+    WHERE coach_id = NEW.coach_id AND status = 'confirmed' AND id <> NEW.id
+      AND starts_at = NEW.starts_at
+  ) >= 2 THEN
+    RAISE EXCEPTION 'session is full' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.enforce_session_places() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER session_bookings_places BEFORE INSERT OR UPDATE ON public.session_bookings
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_session_places();
+
+-- Lets a client see which times are full without seeing who booked them.
+CREATE FUNCTION public.full_sessions() RETURNS SETOF timestamptz
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT starts_at FROM public.session_bookings
+  WHERE status = 'confirmed' AND starts_at > now() AND public.has_booking()
+  GROUP BY starts_at HAVING count(*) >= 2
+$$;
+REVOKE ALL ON FUNCTION public.full_sessions() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.full_sessions() TO authenticated, service_role;
 
 CREATE TRIGGER session_bookings_updated BEFORE UPDATE ON public.session_bookings
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
