@@ -1,17 +1,27 @@
 /** Coach console panels: a client's health answers and weekly check-ins. */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCheckIns, useReviewCheckIn, type SharedCheckIn } from "@/lib/coaching";
 import { supabase } from "@/integrations/supabase/client";
+import { WaiverText } from "@/components/dp/waiver-terms";
+import { WAIVER_VERSION } from "@/lib/dp-types";
 import { fetchWaiver } from "@/lib/dp-waivers";
 import { ratingLabel } from "@/lib/ratings";
 import { formatWeight } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 export function ClientHealth({ clientId, clientName }: { clientId: string; clientName: string }) {
   const health = useQuery({
@@ -83,35 +93,65 @@ export function ClientHealth({ clientId, clientName }: { clientId: string; clien
   );
 }
 
-/** Proof that the client signed. */
+const FILE_ROW = "flex w-full items-center gap-4 rounded-3xl bg-muted p-5 text-left";
+
+/** Proof that the client signed. Closed like a file until the coach opens it. */
 export function ClientSignedForm({ clientId }: { clientId: string }) {
   const form = useQuery({
     queryKey: ["coach", "signed-form", clientId],
     queryFn: () => fetchWaiver(clientId),
   });
-  return (
-    <section className="rounded-3xl bg-muted p-5">
-      <h3 className="text-lg font-bold">Signed form</h3>
-      {form.isLoading ? (
-        <p className="mt-2 text-muted-foreground">Loading…</p>
-      ) : form.isError ? (
-        <p className="mt-2 text-muted-foreground">It could not load. Refresh to try again.</p>
-      ) : !form.data ? (
-        <p className="mt-2 font-semibold">Not signed yet. Do not train them in person.</p>
-      ) : (
-        <>
-          <p className="mt-1 text-muted-foreground">
-            {form.data.fullName}, {new Date(form.data.signedAt).toLocaleString()}
+  const signed = form.data;
+  if (!signed) {
+    return (
+      <section className={FILE_ROW}>
+        <FileText className="h-8 w-8 shrink-0 text-muted-foreground" aria-hidden />
+        <div>
+          <h3 className="text-lg font-bold">Signed form</h3>
+          <p className="text-muted-foreground">
+            {form.isLoading
+              ? "Loading…"
+              : form.isError
+                ? "It could not load. Refresh to try again."
+                : "Not signed yet. Do not train them in person."}
           </p>
+        </div>
+      </section>
+    );
+  }
+  const signedAt = new Date(signed.signedAt);
+  return (
+    <Dialog>
+      <DialogTrigger className={cn(FILE_ROW, "cursor-pointer hover:bg-neutral-200")}>
+        <FileText className="h-8 w-8 shrink-0" aria-hidden />
+        <span className="flex-1">
+          <span className="block text-lg font-bold">Signed form</span>
+          <span className="block text-muted-foreground">
+            Signed {signedAt.toLocaleDateString()}
+          </span>
+        </span>
+        <span className="font-semibold">Open</span>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto bg-white p-6 text-black sm:p-10">
+        <DialogTitle className="pr-6 text-2xl font-bold">Signed form</DialogTitle>
+        <DialogDescription className="text-base text-neutral-600">
+          Signed by {signed.fullName} on {signedAt.toLocaleString()}
+        </DialogDescription>
+        {signed.version === WAIVER_VERSION ? (
+          <WaiverText />
+        ) : (
+          <p>They signed an older text, version {signed.version}.</p>
+        )}
+        <div className="border-t border-neutral-200 pt-4">
           <img
-            src={form.data.signature}
-            alt={`Signature of ${form.data.fullName}`}
-            className="mt-3 h-24 max-w-full rounded-2xl bg-white object-contain p-2"
+            src={signed.signature}
+            alt={`Signature of ${signed.fullName}`}
+            className="h-28 max-w-full object-contain object-left"
           />
-          <p className="mt-2 text-xs text-muted-foreground">Text version {form.data.version}</p>
-        </>
-      )}
-    </section>
+          <p className="font-semibold">{signed.fullName}</p>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
