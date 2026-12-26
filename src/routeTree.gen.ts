@@ -50,6 +50,7 @@ import { Route as ApiV1MessagesConversationIdRouteImport } from './routes/api/v1
 import { Route as ApiV1MessagesConversationsRouteImport } from './routes/api/v1/messages/conversations'
 import { Route as ApiV1MessagesSendRouteImport } from './routes/api/v1/messages/send'
 import { Route as ApiV1UserOnboardingRouteImport } from './routes/api/v1/user/onboarding'
+import { Route as ApiV1UsersAccountRouteImport } from './routes/api/v1/users/account'
 import { Route as ApiV1UsersPushTokenRouteImport } from './routes/api/v1/users/push-token'
 import { Route as ApiV1UsersStreakRouteImport } from './routes/api/v1/users/streak'
 import { Route as ApiV1WorkoutsRecommendedRouteImport } from './routes/api/v1/workouts/recommended'
@@ -263,6 +264,11 @@ const ApiV1UserOnboardingRoute = ApiV1UserOnboardingRouteImport.update({
   path: '/api/v1/user/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1UsersAccountRoute = ApiV1UsersAccountRouteImport.update({
+  id: '/api/v1/users/account',
+  path: '/api/v1/users/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1UsersPushTokenRoute = ApiV1UsersPushTokenRouteImport.update({
   id: '/api/v1/users/push-token',
   path: '/api/v1/users/push-token',
@@ -322,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/messages/conversations': typeof ApiV1MessagesConversationsRoute
   '/api/v1/messages/send': typeof ApiV1MessagesSendRoute
   '/api/v1/user/onboarding': typeof ApiV1UserOnboardingRoute
+  '/api/v1/users/account': typeof ApiV1UsersAccountRoute
   '/api/v1/users/push-token': typeof ApiV1UsersPushTokenRoute
   '/api/v1/users/streak': typeof ApiV1UsersStreakRoute
   '/api/v1/workouts/recommended': typeof ApiV1WorkoutsRecommendedRoute
@@ -368,6 +375,7 @@ export interface FileRoutesByTo {
   '/api/v1/messages/conversations': typeof ApiV1MessagesConversationsRoute
   '/api/v1/messages/send': typeof ApiV1MessagesSendRoute
   '/api/v1/user/onboarding': typeof ApiV1UserOnboardingRoute
+  '/api/v1/users/account': typeof ApiV1UsersAccountRoute
   '/api/v1/users/push-token': typeof ApiV1UsersPushTokenRoute
   '/api/v1/users/streak': typeof ApiV1UsersStreakRoute
   '/api/v1/workouts/recommended': typeof ApiV1WorkoutsRecommendedRoute
@@ -415,6 +423,7 @@ export interface FileRoutesById {
   '/api/v1/messages/conversations': typeof ApiV1MessagesConversationsRoute
   '/api/v1/messages/send': typeof ApiV1MessagesSendRoute
   '/api/v1/user/onboarding': typeof ApiV1UserOnboardingRoute
+  '/api/v1/users/account': typeof ApiV1UsersAccountRoute
   '/api/v1/users/push-token': typeof ApiV1UsersPushTokenRoute
   '/api/v1/users/streak': typeof ApiV1UsersStreakRoute
   '/api/v1/workouts/recommended': typeof ApiV1WorkoutsRecommendedRoute
@@ -463,6 +472,7 @@ export interface FileRouteTypes {
     | '/api/v1/messages/conversations'
     | '/api/v1/messages/send'
     | '/api/v1/user/onboarding'
+    | '/api/v1/users/account'
     | '/api/v1/users/push-token'
     | '/api/v1/users/streak'
     | '/api/v1/workouts/recommended'
@@ -509,6 +519,7 @@ export interface FileRouteTypes {
     | '/api/v1/messages/conversations'
     | '/api/v1/messages/send'
     | '/api/v1/user/onboarding'
+    | '/api/v1/users/account'
     | '/api/v1/users/push-token'
     | '/api/v1/users/streak'
     | '/api/v1/workouts/recommended'
@@ -555,6 +566,7 @@ export interface FileRouteTypes {
     | '/api/v1/messages/conversations'
     | '/api/v1/messages/send'
     | '/api/v1/user/onboarding'
+    | '/api/v1/users/account'
     | '/api/v1/users/push-token'
     | '/api/v1/users/streak'
     | '/api/v1/workouts/recommended'
@@ -602,6 +614,7 @@ export interface RootRouteChildren {
   ApiV1MessagesConversationsRoute: typeof ApiV1MessagesConversationsRoute
   ApiV1MessagesSendRoute: typeof ApiV1MessagesSendRoute
   ApiV1UserOnboardingRoute: typeof ApiV1UserOnboardingRoute
+  ApiV1UsersAccountRoute: typeof ApiV1UsersAccountRoute
   ApiV1UsersPushTokenRoute: typeof ApiV1UsersPushTokenRoute
   ApiV1UsersStreakRoute: typeof ApiV1UsersStreakRoute
   ApiV1WorkoutsRecommendedRoute: typeof ApiV1WorkoutsRecommendedRoute
@@ -896,6 +909,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1UserOnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/users/account': {
+      id: '/api/v1/users/account'
+      path: '/api/v1/users/account'
+      fullPath: '/api/v1/users/account'
+      preLoaderRoute: typeof ApiV1UsersAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/users/push-token': {
       id: '/api/v1/users/push-token'
       path: '/api/v1/users/push-token'
@@ -962,6 +982,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1MessagesConversationsRoute: ApiV1MessagesConversationsRoute,
   ApiV1MessagesSendRoute: ApiV1MessagesSendRoute,
   ApiV1UserOnboardingRoute: ApiV1UserOnboardingRoute,
+  ApiV1UsersAccountRoute: ApiV1UsersAccountRoute,
   ApiV1UsersPushTokenRoute: ApiV1UsersPushTokenRoute,
   ApiV1UsersStreakRoute: ApiV1UsersStreakRoute,
   ApiV1WorkoutsRecommendedRoute: ApiV1WorkoutsRecommendedRoute,

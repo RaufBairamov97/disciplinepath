@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppShell, EmptyState, LoadingScreen, useDPGate } from "@/components/dp/app-shell";
+import { DeleteAccount } from "@/components/dp/delete-account";
 import { SOFT_BUTTON } from "@/components/dp/plain";
 import { useBilling } from "@/hooks/use-billing";
 import { useAuth } from "@/lib/auth-context";
@@ -84,9 +85,10 @@ function PrivacyPage() {
     } finally {
       setBusy(false);
     }
+    // Leave first: this page sends people who are logged out to the login page.
+    await navigate({ to: "/" });
     eraseAllData();
     toast.success("Your data was erased.");
-    navigate({ to: "/" });
   };
 
   return (
@@ -101,9 +103,9 @@ function PrivacyPage() {
                 Your account, health answers, progress, check-ins, check-in photos, notes, bookings
                 and messages are stored in DP's database. If your plan includes coaching, your DP
                 coach can read them, and your health answers once you have agreed to share them.
-                Your signed form is saved too, and it is kept as proof even if you erase your data.
-                Your food log and supplement ticks stay in this browser, so clearing site data
-                removes those.
+                Your signed form is saved too, and it is kept as proof even if you erase your data
+                or delete your account. Your food log and supplement ticks stay in this browser, so
+                clearing site data removes those.
               </p>
             </div>
           </div>
@@ -130,7 +132,7 @@ function PrivacyPage() {
             <p className="mt-2 text-muted-foreground">
               Permanently deletes your health answers, check-ins, progress photos, notes and
               bookings, and clears DP from this device. Your account, messages and progress summary
-              are kept: ask your coach to remove those. This cannot be undone.
+              are kept. This cannot be undone.
             </p>
             {stillPays && (
               <p className="mt-4 rounded-2xl bg-black p-4 font-semibold text-gold">
@@ -161,6 +163,7 @@ function PrivacyPage() {
               Erase my data
             </Button>
           </section>
+          <DeleteAccount stillPays={stillPays} />
         </div>
 
         <section className="rounded-3xl bg-muted p-6">

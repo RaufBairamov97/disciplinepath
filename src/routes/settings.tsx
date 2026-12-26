@@ -59,7 +59,7 @@ function SettingsPage() {
           <li className="border-b border-border">
             <Link to="/privacy" className={ROW}>
               <span className="flex-1 font-bold">My data</span>
-              <span className="text-muted-foreground">Download or erase</span>
+              <span className="text-muted-foreground">Download or delete</span>
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
             </Link>
           </li>

@@ -8,8 +8,7 @@ type Member = { id: string; email: string };
 /** Statuses that mean the member has a plan, best first. */
 const LIVE = ["active", "trialing", "past_due", "unpaid", "paused"];
 
-/** Everything Stripe knows about this member. */
-export async function findMember(stripe: Stripe, member: Member) {
+async function recordsOf(stripe: Stripe, member: Member) {
   const found = await stripe.customers.list({ email: member.email, limit: 100 });
   const isTheirs = (metadata: Stripe.Metadata | null) =>
     !metadata?.["userId"] || metadata["userId"] === member.id;
@@ -18,6 +17,12 @@ export async function findMember(stripe: Stripe, member: Member) {
     customers.map((c) => stripe.subscriptions.list({ customer: c.id, status: "all", limit: 100 })),
   );
   const all = lists.flatMap((list) => list.data).filter((s) => isTheirs(s.metadata));
+  return { customers, all };
+}
+
+/** Everything Stripe knows about this member. */
+export async function findMember(stripe: Stripe, member: Member) {
+  const { customers, all } = await recordsOf(stripe, member);
   const live = LIVE.flatMap((status) => all.filter((s) => s.status === status))[0] ?? null;
   const customerId = live
     ? typeof live.customer === "string"
@@ -140,4 +145,32 @@ export async function changePlan(stripe: Stripe, member: Member, amount: number)
           }
         : { proration_behavior: "create_prorations" as const }),
   });
+}
+
+/**
+ * For an account that is being deleted: ends every plan right away, so the card
+ * is never charged again. Throws when Stripe does not confirm all of it.
+ *
+ * The user id is taken off the Stripe records. If the same email joins again,
+ * they are found by email, and there is no second free week.
+ */
+export async function endAllPlans(stripe: Stripe, member: Member): Promise<void> {
+  const { customers, all } = await recordsOf(stripe, member);
+  const metadata = { userId: "" };
+  for (const customer of customers) {
+    // A card page left open could start a new plan.
+    const open = await stripe.checkout.sessions.list({
+      customer: customer.id,
+      status: "open",
+      limit: 100,
+    });
+    await Promise.all(open.data.map((s) => stripe.checkout.sessions.expire(s.id)));
+  }
+  for (const plan of all) {
+    // A checkout that was never finished: nothing to end or remember.
+    if (plan.status === "incomplete_expired") continue;
+    if (plan.status !== "canceled") await stripe.subscriptions.cancel(plan.id);
+    await stripe.subscriptions.update(plan.id, { metadata });
+  }
+  for (const customer of customers) await stripe.customers.update(customer.id, { metadata });
 }

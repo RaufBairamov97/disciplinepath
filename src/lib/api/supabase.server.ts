@@ -3,8 +3,8 @@
  *
  * `userScopedClient` forwards the caller's bearer token so row-level security
  * applies as that user. `serviceClient` bypasses RLS and is reserved for
- * trusted background jobs (the reminder cron) — never for request handlers
- * acting on behalf of a signed-in user.
+ * trusted background jobs and for the few things no user may do themselves,
+ * such as deleting an account. Pass it only ids that the server checked.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";

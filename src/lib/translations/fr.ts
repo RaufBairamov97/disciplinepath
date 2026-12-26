@@ -366,7 +366,10 @@ export const words: Record<string, string> = {
   "Days a week": "Jours par semaine",
   "Dead bug": "Dead bug",
   "Deficit deadlift": "Soulevé de terre en déficit",
+  "Delete forever": "Supprimer pour toujours",
+  "Delete my account": "Supprimer mon compte",
   "Delete my changes": "Supprimer mes changements",
+  "Deleting…": "Suppression…",
   "Depth jump to box": "Saut en contrebas sur caisse",
   "Details and price": "Détails et prix",
   "Dice it into the rice.": "Coupe-le en dés dans le riz.",
@@ -389,7 +392,7 @@ export const words: Record<string, string> = {
   "Done today": "Fait aujourd'hui",
   Download: "Télécharger",
   "Download my data": "Télécharger mes données",
-  "Download or erase": "Télécharger ou effacer",
+  "Download or delete": "Télécharger ou supprimer",
   "Dress with the oil and lemon.": "Assaisonne avec l'huile et le citron.",
   "Dress with the oil and salt.": "Assaisonne avec l'huile et le sel.",
   "Drizzle with honey.": "Verse un filet de miel.",
@@ -420,6 +423,7 @@ export const words: Record<string, string> = {
     "Coudes le long du corps. Pousse jusqu'à tendre les bras.",
   Email: "E-mail",
   "Email not confirmed": "Confirme d'abord ton e-mail.",
+  "Ends your plan and deletes everything.": "Met fin à ta formule et supprime tout.",
   Energy: "Énergie",
   "Enter a valid email address.": "Écris un e-mail valide.",
   "Enter a weight between 66 and 880 lb.": "Écris un poids entre 66 et 880 lb.",
@@ -889,8 +893,8 @@ export const words: Record<string, string> = {
   Peanuts: "Cacahuètes",
   "Per month, after {0} free days": "Par mois, après {0} jours gratuits",
   "Per month. Cancel any time.": "Par mois. Annule quand tu veux.",
-  "Permanently deletes your health answers, check-ins, progress photos, notes and bookings, and clears DP from this device. Your account, messages and progress summary are kept: ask your coach to remove those. This cannot be undone.":
-    "Supprime pour toujours tes réponses de santé, bilans, photos, notes et réservations, et vide DP sur cet appareil. Ton compte, tes messages et ton résumé de progrès restent : demande à ton coach de les supprimer. Tu ne peux pas revenir en arrière.",
+  "Permanently deletes your health answers, check-ins, progress photos, notes and bookings, and clears DP from this device. Your account, messages and progress summary are kept. This cannot be undone.":
+    "Supprime pour toujours tes réponses de santé, bilans, photos, notes et réservations, et vide DP sur cet appareil. Ton compte, tes messages et ton résumé de progrès restent. Tu ne peux pas revenir en arrière.",
   Phone: "Téléphone",
   Photo: "Photo",
   "Photo too large": "Photo trop grande",
@@ -1241,6 +1245,7 @@ export const words: Record<string, string> = {
     "Ce navigateur les bloque. Autorise les notifications pour ce site dans ses réglages, puis reviens.",
   "This browser can't show notifications. Try Chrome or Safari.":
     "Ce navigateur ne peut pas afficher de notifications. Essaie Chrome ou Safari.",
+  "This cannot be undone.": "Tu ne peux pas revenir en arrière.",
   "This chat could not open. Check your internet and refresh.":
     "Cette conversation n'a pas pu s'ouvrir. Vérifie ta connexion et actualise.",
   "This could not load. Check your internet and refresh.":
@@ -1318,6 +1323,7 @@ export const words: Record<string, string> = {
   "Two check-ins and the trend line appears. One data point is noise.":
     "Avec deux bilans, la courbe apparaît.",
   "Two straight weeks of active days.": "Deux semaines actives d'affilée.",
+  "Type DELETE to confirm": "Écris DELETE pour confirmer",
   "Type ERASE to confirm": "Écris ERASE pour confirmer",
   "Type it again": "Écris-le encore",
   "Type it, then pick it from the list or add your own numbers.":
@@ -1468,12 +1474,15 @@ export const words: Record<string, string> = {
   "You: My knee was sore after the lunges.": "Toi : j'avais mal au genou après les fentes.",
   "You: {0}": "Toi : {0}",
   "Your account": "Ton compte",
-  "Your account, health answers, progress, check-ins, check-in photos, notes, bookings and messages are stored in DP's database. If your plan includes coaching, your DP coach can read them, and your health answers once you have agreed to share them. Your signed form is saved too, and it is kept as proof even if you erase your data. Your food log and supplement ticks stay in this browser, so clearing site data removes those.":
-    "Ton compte, tes réponses de santé, tes progrès, tes bilans, leurs photos, tes notes, tes réservations et tes messages sont dans la base de données de DP. Si ta formule comprend le coaching, ton coach DP peut les lire, ainsi que tes réponses de santé une fois que tu as accepté de les partager. Ton formulaire signé est aussi gardé, comme preuve, même si tu effaces tes données. Ton journal de repas et tes compléments restent dans ce navigateur : effacer les données du site les supprime.",
+  "Your account was deleted.": "Ton compte est supprimé.",
+  "Your account was not deleted. Please try again.": "Ton compte n'est pas supprimé. Réessaie.",
+  "Your account, health answers, progress, check-ins, check-in photos, notes, bookings and messages are stored in DP's database. If your plan includes coaching, your DP coach can read them, and your health answers once you have agreed to share them. Your signed form is saved too, and it is kept as proof even if you erase your data or delete your account. Your food log and supplement ticks stay in this browser, so clearing site data removes those.":
+    "Ton compte, tes réponses de santé, tes progrès, tes bilans, leurs photos, tes notes, tes réservations et tes messages sont dans la base de données de DP. Si ta formule comprend le coaching, ton coach DP peut les lire, ainsi que tes réponses de santé une fois que tu as accepté de les partager. Ton formulaire signé est aussi gardé, comme preuve, même si tu effaces tes données ou supprimes ton compte. Ton journal de repas et tes compléments restent dans ce navigateur : effacer les données du site les supprime.",
   "Your address": "Ton adresse",
   "Your answer": "Ta réponse",
   "Your answer (optional)": "Ta réponse (facultatif)",
   "Your asthma: what sets it off?": "Ton asthme : qu'est-ce qui le déclenche ?",
+  "Your booked sessions are cancelled.": "Tes séances réservées sont annulées.",
   "Your browser blocked the download. Try again.":
     "Ton navigateur a bloqué le téléchargement. Réessaie.",
   "Your card didn't work": "Ta carte n'est pas passée",
@@ -1519,6 +1528,8 @@ export const words: Record<string, string> = {
     "Ton programme n'a pas pu se charger. Vérifie ta connexion.",
   "Your plan ends on {0}. Keep it under Manage billing to change it.":
     "Ta formule finit le {0}. Garde-la dans « Gérer le paiement » pour la changer.",
+  "Your plan ends today and your card is not charged again. Days you already paid for are not paid back.":
+    "Ta formule finit aujourd'hui et ta carte n'est plus débitée. Les jours déjà payés ne sont pas remboursés.",
   "Your plan is changed.": "Ta formule est changée.",
   "Your plan is ready": "Ton programme est prêt",
   "Your plan was not changed.": "Ta formule n'a pas changé.",
@@ -1526,10 +1537,14 @@ export const words: Record<string, string> = {
   "Your sent check-ins could not load. Refresh the page to try again.":
     "Tes bilans envoyés n'ont pas pu se charger. Actualise pour réessayer.",
   "Your sessions": "Tes séances",
+  "Your signed form and payment records are kept as proof.":
+    "Ton formulaire signé et tes paiements sont gardés comme preuve.",
   "Your training": "Ton entraînement",
   "Your training plan": "Ton programme d'entraînement",
   "Your workout is saved.": "Ton entraînement est enregistré.",
   "Your workout, on training days": "Ton entraînement, les jours prévus",
+  "Your workouts, meals, check-ins, photos and messages are deleted.":
+    "Tes entraînements, repas, bilans, photos et messages sont supprimés.",
   Zucchini: "Courgette",
   "about {0} min": "environ {0} min",
   "as your coach told you": "comme ton coach te l'a dit",

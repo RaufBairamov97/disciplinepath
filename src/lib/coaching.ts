@@ -1,13 +1,13 @@
 /** Check-ins, notes and health answers shared between a client and their coach. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBilling } from "@/hooks/use-billing";
+import { PHOTO_BUCKET } from "@/lib/photo-bucket";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth-context";
 import { HEALTH_CONSENT_VERSION } from "@/lib/dp-types";
 import { COACHING_MIN } from "@/lib/plans";
 
-const PHOTO_BUCKET = "checkin-photos";
 const PHOTO_LINK_SECONDS = 3600;
 
 type CheckInRow = Database["public"]["Tables"]["check_ins"]["Row"];
